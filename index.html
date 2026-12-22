@@ -98,6 +98,7 @@ const STRIPS={eve:{fw:324,fh:576,n:13,fps:10,pingpong:true},
   fbGood:{fw:170,fh:85,n:41,fps:12,pingpong:true},
   fbMissed:{fw:170,fh:85,n:13,fps:12,pingpong:true}};
 const SFX_SRC={
+  '123-go':'assets/sfx/3-2-1-LetsGo.mp3',
   'combo-good':'assets/sfx/Combo-Sounds/Good.mp3','combo-great':'assets/sfx/Combo-Sounds/Great.mp3',
   'combo-perfect':'assets/sfx/Combo-Sounds/Perfect.mp3',
   'cleared-level-1':'assets/sfx/LevelCleared/Level1-Cleared.mp3',
@@ -125,18 +126,49 @@ let songs=[],selSong=0,selDiff=Math.min(3,Math.max(0,parseInt(localStorage.getIt
 let listScroll=0;
 let chart=null,notes=[],score=0,maxScore=0,streak=0,streakLevel=1;
 let nbGood=0,nbPerfect=0,overallScore=0,lastScore=0,newRecord=false;
+let missRun=0,judged=0,voiceFlags={},bestScoreAtStart=0;
 let feedbacks=[],circles=[],shakeUntil=0,eveAlpha=0,eveFadeDir=0;
 let playStartedAt=0,endedHandled=false,randomSentence=[];
 const music=new Audio();music.preload='none'; // lazy: a faixa só baixa ao iniciar a música escolhida
 const sfxPool={};
 let actx=null;const sfxBuf={};let lastSfx=null,lastAudioError=null;
+const voiceLog=[];let voiceBusyUntil=0,lastVoiceAt=0,duckTimer=null;
+function duckMusic(seconds){
+  if(view!=='playing'||music.paused)return;
+  const full=Math.min(1,Math.max(0,settings.musicVol));
+  music.volume=full*0.5;
+  clearTimeout(duckTimer);
+  duckTimer=setTimeout(()=>{music.volume=Math.min(1,Math.max(0,settings.musicVol));},
+    Math.max(300,seconds*1000));
+}
+/* v15: E.V.E. fala de verdade. Diagnostico: no original (e na v14) as
+   vozes de combo eram rarissimas por design — combo-good 8% de chance
+   num GOOD, combo-great so apos 81 GOOD acumulados, combo-perfect apos
+   61 PERFECT, nenhuma fala de erro, 3-2-1 nem mapeada, new-highscore/
+   lets-try-again nunca disparadas nesta recriacao. Agora todas as 19
+   falas reais tem gatilho musical, com cooldown anti-spam, sem
+   sobrepor falas e com ducking leve da musica. */
+function playVoice(name,opts){
+  opts=opts||{};const now=performance.now();
+  if(!opts.force){
+    if(now<voiceBusyUntil)return false;
+    if(now-lastVoiceAt<(opts.cooldown||3500))return false;
+  }
+  lastVoiceAt=now;
+  const dur=(actx&&sfxBuf[name])?sfxBuf[name].duration:1.2;
+  voiceBusyUntil=now+dur*1000+150;
+  voiceLog.push(name);if(voiceLog.length>60)voiceLog.shift();
+  duckMusic(dur+0.15);
+  playSfx(name,opts.after);
+  return true;
+}
 function playSfx(name,after){
   lastSfx=name;
   if(actx&&sfxBuf[name]){
     try{
       if(actx.state==='suspended')actx.resume();
       const src=actx.createBufferSource();src.buffer=sfxBuf[name];
-      const gain=actx.createGain();gain.gain.value=Math.min(1,Math.max(0,settings.voiceVol));
+      const gain=actx.createGain();gain.gain.value=Math.max(0,settings.voiceVol)*1.3; // v15: voz por cima da musica
       src.connect(gain);gain.connect(actx.destination);
       if(after)src.onended=()=>after();
       src.start();return;
@@ -276,7 +308,12 @@ function iconBtn(name,x,y,scale,fn){drawImg(name,x,y,100*scale,100*scale);hit(x-
 async function loadSongs(){
   try{
     if(window.__SONGS__){songs=window.__SONGS__;}
-    else{const r=await fetch('charts/index.json');const d=await r.json();songs=d.tracks||d.songs||d;}
+    else{let d=null,lastErr=null;
+      for(const url of ['charts/index.json','assets/charts/index.json',A('charts/index.json')]){
+        try{const r=await fetch(url);if(!r.ok)throw new Error('index HTTP '+r.status);d=await r.json();break;}
+        catch(e){lastErr=e;}}
+      if(!d)throw lastErr||new Error('charts/index nao encontrado');
+      songs=d.tracks||d.songs||d;}
   songs=songs.map(s=>({id:s.id,title:s.title,durationMs:s.duration_ms||s.durationMs,bpm:s.bpm,
     counts:Array.isArray(s.counts)?s.counts:['connection','purpose','empathy','creativity'].map(k=>s.counts?s.counts[k]:null),
     audio:s.audio}));
@@ -286,10 +323,36 @@ async function loadSongs(){
   const pref=songs.findIndex(s=>s.id==='youtopia');if(pref>=0)selSong=pref;
 }
 const chartCache={};
+function chartCandidates(song){
+  const list=[];const add=u=>{if(u&&!list.includes(u))list.push(u);};
+  // GitHub: charts/ na raiz. Previa Space: charts embutidos (__CHARTS__)
+  // ou assets/charts/. Tenta todos, igual songCandidates (v17: chart
+  // 404 engolido = musica tocando sem nenhuma nota).
+  if(window.__ASSETS__)add('assets/charts/'+song.id+'.json');
+  add('charts/'+song.id+'.json');
+  add(A('charts/'+song.id+'.json'));
+  add('assets/charts/'+song.id+'.json');
+  return list;
+}
 function loadChart(song){
   if(window.__CHARTS__&&window.__CHARTS__[song.id])return Promise.resolve(window.__CHARTS__[song.id]);
-  if(!chartCache[song.id])chartCache[song.id]=fetch('charts/'+song.id+'.json').then(r=>{
-    if(!r.ok)throw new Error('chart HTTP '+r.status);return r.json();});
+  if(!chartCache[song.id]){
+    const cands=chartCandidates(song);let i=0;
+    const attempt=()=>{
+      if(i>=cands.length)throw new Error('chart nao encontrado: '+cands.join(', '));
+      const url=cands[i++];
+      const ctl=('AbortController' in window)?new AbortController():null;
+      const timer=ctl?setTimeout(()=>ctl.abort(),8000):null;
+      return fetch(url,ctl?{signal:ctl.signal}:undefined)
+        .then(r=>{if(timer)clearTimeout(timer);if(!r.ok)throw new Error('chart HTTP '+r.status+' em '+url);return r.json();})
+        .then(d=>{
+          const n=chartNotes(d,selDiff).length;
+          if(!n)throw new Error('chart sem notas em '+url);
+          return d;
+        }).catch(e=>{if(i<cands.length)return attempt();throw e;});
+    };
+    chartCache[song.id]=attempt();
+  }
   return chartCache[song.id];
 }
 function prefetchChart(){const s=songs[selSong];if(s)loadChart(s).catch(()=>{delete chartCache[s.id];});}
@@ -304,16 +367,18 @@ function goWarning(){view='warning';overlay=null;}
 /* v5: intro/menu/personagens/jukebox dos vídeos do criador entram antes
    desta lista, que continua acessível pela jukebox (LIST). */
 function goSelect(){view='select';overlay=null;prefetchChart();}
-let starting=false;
-function failStart(err){
-  lastAudioError='music: '+((err&&err.name)||err||'erro');
+let starting=false,musicAttempt=0,startAttempt=0;
+function failStart(err,kind){
+  lastAudioError=(kind||'music')+': '+((err&&err.message)||(err&&err.name)||err||'erro');
   try{music.pause();}catch(e){}
-  starting=false;view='select';overlay='audio';
+  starting=false;view='select';overlay=kind==='chart'?'chart':'audio';
 }
 function startGame(){
-  const song=songs[selSong];if(!song||starting)return;starting=true;
+  const song=songs[selSong];if(!song||starting)return;starting=true;const attempt=++startAttempt;
   unlockAudio();
-  score=0;streak=0;streakLevel=1;nbGood=0;nbPerfect=0;
+  score=0;streak=0;streakLevel=1;nbGood=0;nbPerfect=0;missRun=0;judged=0;voiceFlags={};
+  {const prev=JSON.parse(localStorage.getItem('screamstar-scores')||'[]');
+   bestScoreAtStart=prev.length?Math.max(...prev.map(e=>e.score)):0;}
   notes=[];maxScore=0;
   feedbacks=[];circles=[];eveAlpha=0;eveFadeDir=1;endedHandled=false;
   randomSentence=['cleared-eager-to-continue','cleared-shall-we-proceed','cleared-up-for-another','cleared-ready-for-more'];
@@ -326,17 +391,42 @@ function startGame(){
   music.src=blobCache[song.id]||songPath(song);
   try{music.currentTime=0;}catch(e){}
   view='playing';overlay=null;playStartedAt=performance.now();
+  musicAttempt=music.src.startsWith('blob:')?-1:0;
   const p=music.play();
-  if(p&&p.catch)p.catch(failStart);
+  if(p&&p.catch)p.catch(err=>{if(!musicFallback(song,err))failStart(err);});
+  playVoice('123-go',{force:true}); // v15: contagem da E.V.E. na largada
   loadChart(song).then(data=>{
+    if(attempt!==startAttempt)return; // tentativa abandonada nao mexe na atual
+    starting=false; // v17: nunca deixar starting preso (botao morto ao voltar)
     if(view!=='playing')return;
     chart=data;notes=chartNotes(data,selDiff);
-    maxScore=realMaxScore(notes.length);starting=false;
-  }).catch(err=>{delete chartCache[song.id];failStart(err);});
+    maxScore=realMaxScore(notes.length);
+    if(!notes.length)failStart(new Error('chart vazio p/ '+song.id),'chart');
+  }).catch(err=>{delete chartCache[song.id];
+    if(attempt!==startAttempt)return;
+    starting=false;
+    if(view==='playing')failStart(err,'chart');});
+}
+function musicFallback(song,err){
+  // tenta o outro layout de caminho antes de mostrar o overlay
+  if(view!=='playing'||music.currentTime>0)return false;
+  const cands=songCandidates(song);
+  if(musicAttempt+1>=cands.length)return false;
+  musicAttempt++;
+  lastAudioError='music: '+((err&&err.name)||err)+' em '+cands[musicAttempt-1]+' -> tentando '+cands[musicAttempt];
+  if(blobCache[song.id]&&music.src.startsWith('blob:'))delete blobCache[song.id];
+  music.src=cands[musicAttempt];
+  try{music.currentTime=0;}catch(e){}
+  const p=music.play();
+  if(p&&p.catch)p.catch(e2=>{if(!musicFallback(song,e2))failStart(e2);});
+  return true;
 }
 music.addEventListener('error',()=>{
-  if(view==='playing'&&music.currentTime===0)
-    failStart(new Error('media error '+(music.error?music.error.code:'?')));
+  if(view==='playing'&&music.currentTime===0){
+    const song=songs[selSong];
+    const err=new Error('media error '+(music.error?music.error.code:'?'));
+    if(!song||!musicFallback(song,err))failStart(err);
+  }
 });
 music.addEventListener('ended',()=>{if(view==='playing'&&!endedHandled){endedHandled=true;setTimeout(levelOver,500);}});
 function levelOver(){
@@ -358,27 +448,59 @@ function levelOver(){
 }
 function playClearedVoice(){
   const lvl=selDiff+1;
-  const idx=Math.floor(Math.random()*randomSentence.length);
-  const phrase=randomSentence.splice(idx,1)[0]||'cleared-well-done';
-  playSfx('cleared-level-'+lvl,()=>{
-    if(lvl===4)return;
-    if(lvl===1&&Math.random()<0.5)playSfx('new-off-to-a-good-start',()=>playSfx(phrase));
-    else if(lvl===2&&Math.random()<0.5)playSfx(Math.random()<0.5?'cleared-well-done':'impressive',()=>playSfx(phrase));
-    else if(lvl===3&&Math.random()<0.5)playSfx(Math.random()<0.5?'cleared-one-more-to-go':'nearly-there',()=>playSfx(phrase));
-    else playSfx(phrase);
-  });
+  // v15: as 4 frases de continuacao rodam em ciclo (todas aparecem,
+  // sem repetir a mesma duas vezes seguidas entre partidas)
+  let ci=parseInt(localStorage.getItem('screamstar-voice-cycle')||'0',10)||0;
+  const phrase=randomSentence[ci%randomSentence.length];
+  localStorage.setItem('screamstar-voice-cycle',String(ci+1));
+  const pct=maxScore?score/maxScore:0;
+  playVoice('cleared-level-'+lvl,{force:true,after:()=>{
+    const extra=newRecord?'new-highscore':(pct<0.35?'lets-try-again':
+      lvl===1?'new-off-to-a-good-start':lvl===2?(Math.random()<0.5?'cleared-well-done':'impressive'):
+      lvl===3?(Math.random()<0.5?'cleared-one-more-to-go':'nearly-there'):'cleared-well-done');
+    playVoice(extra,{force:true,after:()=>{if(lvl<4)playVoice(phrase,{force:true});}});
+  }});
 }
 function pauseGame(){if(view==='playing'&&!music.paused)music.pause();}
 function resumeGame(){if(view==='playing'&&music.paused&&!endedHandled){const p=music.play();if(p&&p.catch)p.catch(failStart);}}
 
 /* ---------- gameplay ---------- */
-function musicMs(){return music.currentTime*1000;}
-function streakAdd(){streak++;if(streak===25)streakLevel=2;else if(streak===50)streakLevel=3;else if(streak===100)streakLevel=5;}
+/* v14 calibracao: audioOffset>0 compensa latencia de saida (Bluetooth/
+   priming) — nota cruza o alvo quando o ataque e OUVIDO, e o julgamento
+   usa o mesmo relogio. Padrao 0 = comportamento v13. */
+function musicMs(){return music.currentTime*1000-(settings.audioOffset||0);}
+function streakAdd(){
+  streak++;missRun=0;
+  if(streak===25)streakLevel=2;else if(streak===50)streakLevel=3;else if(streak===100)streakLevel=5;
+  // v15 milestones de streak (multiplicador sobe em 25/50/100)
+  if(streak===10)playVoice(voiceFlags.recovered?'new-off-to-a-good-start':'combo-good');
+  else if(streak===25)playVoice('combo-great');
+  else if(streak===50)playVoice('combo-perfect');
+  else if(streak===75)playVoice('impressive');
+  else if(streak===100)playVoice('combo-perfect');
+  else if(streak>100&&streak%50===0)playVoice(streak%100===0?'impressive':'combo-great');
+  // passou do recorde no meio da musica
+  if(bestScoreAtStart>0&&score>bestScoreAtStart&&!voiceFlags.passedBest){
+    voiceFlags.passedBest=true;playVoice('new-highscore');}
+}
 function streakReset(){streak=0;streakLevel=1;nbGood=0;nbPerfect=0;}
+function onMiss(lostStreak){
+  missRun++;
+  if(lostStreak>=25)playVoice('lets-try-again',{cooldown:9000});
+  else if(missRun===4)playVoice('lets-try-again',{cooldown:9000});
+  if(missRun>=3)voiceFlags.recovered=true;
+}
 function feedback(kind,lane){
   feedbacks.push({kind,x:LANES[lane].tx,y:TARGET_Y-30,t0:performance.now()});
-  if(kind==='good'){nbGood++;if(nbGood>80){nbGood=0;playSfx('combo-great');}else if(Math.random()<=0.08)playSfx('combo-good');}
-  if(kind==='perfect'){nbPerfect++;if(nbPerfect>60){nbPerfect=0;playSfx('combo-perfect');}}
+  if(kind==='good'){nbGood++;if(nbGood>=20){nbGood=0;playVoice('combo-good');}}
+  if(kind==='perfect'){nbPerfect++;if(nbPerfect>=15){nbPerfect=0;playVoice('combo-perfect');}}
+  // progresso da musica: E.V.E. avisa que ta quase la
+  judged++;
+  if(notes.length>40){
+    const frac=judged/notes.length;
+    if(frac>=0.75&&!voiceFlags.p75){voiceFlags.p75=true;playVoice('cleared-one-more-to-go');}
+    else if(frac>=0.88&&!voiceFlags.p88){voiceFlags.p88=true;playVoice('nearly-there');}
+  }
 }
 function tapLane(lane){
   if(view!=='playing'||overlay)return;
@@ -398,16 +520,25 @@ function tapLane(lane){
     feedback('missed',lane);
     circles.push({x:LANES[lane].tx,y:TARGET_Y,t0:performance.now(),color:'255,0,0',max:4,dur:270});
     shakeUntil=performance.now()+100;
-    score=Math.max(0,score-1);streakReset();
+    score=Math.max(0,score-1);const lost=streak;streakReset();onMiss(lost);
   }
 }
 function updatePlaying(){
+  /* v14: pula silencio literal do album (DIg It 310-401s, Top 10
+     204-209s, medido RMS=0) p/ a reprise escondida, sem esperar. */
+  if(chart&&chart.skip_ms&&!music.paused){
+    const raw=music.currentTime*1000;
+    for(const r of chart.skip_ms)if(raw>=r[0]&&raw<r[1]){music.currentTime=r[1]/1000;break;}
+  }
   const now=musicMs();
+  if(!notes.length&&!music.paused&&music.currentTime>4&&!endedHandled){
+    failStart(new Error('sem notas apos 4s de musica'),'chart');return;
+  }
   if(!endedHandled&&music.duration&&music.currentTime>=music.duration-0.08){
     endedHandled=true;setTimeout(levelOver,500);}
   for(const n of notes){
     if(n.hit||n.missed)continue;
-    if(now-n.ti>MISS_MS){n.missed=true;feedback('missed',n.l);streakReset();}
+    if(now-n.ti>MISS_MS){n.missed=true;feedback('missed',n.l);const lost=streak;streakReset();onMiss(lost);}
     if(n.ti>now+FALL_MS)break;
   }
   if(eveFadeDir!==0){eveAlpha=Math.min(1,Math.max(0,eveAlpha+eveFadeDir/54));if(eveAlpha===0||eveAlpha===1)eveFadeDir=0;}
@@ -481,20 +612,69 @@ function drawPlaying(){
   const now=musicMs();
   ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
   drawStrip('eve',270,480,1.733,bootT,eveAlpha);
-  // HUD
-  drawImg('logo',270,80,120,82);
-  iconBtn('btnArrow',50,120,0.8,()=>{playUi('pause',0.8);overlay='leave';pauseGame();});
-  iconBtn('btnQuestion',50,200,0.8,()=>{playUi('pause',0.8);overlay='help';pauseGame();});
-  ctx.fillStyle='rgba(80,40,120,0.55)';ctx.beginPath();ctx.roundRect(288,208,224,42,8);ctx.fill();
-  text(LEVELS[selDiff],300,229,'26px IronwoodStd','#fff','left');
-  text(score+'/'+maxScore,510,229,'26px IronwoodStd','#fff','right');
-  drawImg('progOuter',448,270,445*0.35,75*0.35);
-  const pw=437*0.35*Math.min(1,streak/100);
+  // HUD v15 fullscreen: logo maior, botoes maiores, barra lateral GH.
+  // Original NAO tem especial/star power (bundle: so streak x2/x3/x5);
+  // a barra lateral mostra multiplicador + progresso p/ o proximo nivel.
+  drawImg('logo',270,74,196,134);
+  iconBtn('btnArrow',54,150,1.05,()=>{playUi('pause',0.8);overlay='leave';pauseGame();});
+  iconBtn('btnQuestion',54,252,1.05,()=>{playUi('pause',0.8);overlay='help';pauseGame();});
+  if(songs[selSong])text(songs[selSong].title,270,158,'21px handjet','rgba(255,255,255,0.85)');
+  // progresso da musica (fina, sob o titulo)
+  const songFrac=(music.duration&&isFinite(music.duration))?Math.min(1,music.currentTime/music.duration):0;
+  ctx.fillStyle='rgba(255,255,255,0.18)';ctx.beginPath();ctx.roundRect(120,176,300,6,3);ctx.fill();
+  ctx.fillStyle='#a2ea9f';ctx.beginPath();ctx.roundRect(120,176,300*songFrac,6,3);ctx.fill();
+  // painel de pontos maior
+  ctx.fillStyle='rgba(80,40,120,0.6)';ctx.beginPath();ctx.roundRect(252,196,262,52,10);ctx.fill();
+  ctx.strokeStyle='rgba(162,234,159,0.5)';ctx.lineWidth=2;ctx.stroke();
+  text(LEVELS[selDiff],266,222,'28px IronwoodStd','#fff','left');
+  text(score+'/'+maxScore,502,222,'28px IronwoodStd','#fff','right');
+  drawImg('progOuter',418,272,445*0.42,75*0.42);
+  const pw=437*0.42*Math.min(1,streak/100);
   const pim=imgs.progInner;
   if(pim&&pim.complete&&pim.naturalWidth&&pw>0)
-    ctx.drawImage(pim,0,0,pim.naturalWidth*Math.min(1,streak/100),pim.naturalHeight,448-437*0.35/2,270-66*0.35/2,pw,66*0.35);
-  text(streak+'X Streak',375,294,'20px IronwoodStd','#fff','left');
-  if(songs[selSong])text(songs[selSong].title,270,150,'19px handjet','rgba(255,255,255,0.8)');
+    ctx.drawImage(pim,0,0,pim.naturalWidth*Math.min(1,streak/100),pim.naturalHeight,418-437*0.42/2,272-66*0.42/2,pw,66*0.42);
+  text(streak+'X Streak',330,300,'23px IronwoodStd','#fff','left');
+  // barra lateral tipo Guitar Hero (direita): multiplicador + enche
+  // ate o proximo nivel de streak (25/50/100)
+  const nextAt=streak<25?25:streak<50?50:streak<100?100:100;
+  const prevAt=streak<25?0:streak<50?25:streak<100?50:100;
+  const fill=streak>=100?1:(streak-prevAt)/(nextAt-prevAt);
+  // v18: barra CLARAMENTE visivel o tempo todo — larga, dentro da tela
+  // (margem direita), trilho claro mesmo vazio, glow, caveira e xN grandes.
+  // Notas/alvos desenham DEPOIS (por cima), entao nao cobre pista/alvo.
+  const bx=500,by=386,bh=324;
+  const lvlCol=streakLevel>=5?'#ffd94d':streakLevel>=3?'#ff9d4d':streakLevel>=2?'#a2ea9f':'#ffffff';
+  ctx.save();
+  ctx.shadowColor=lvlCol;ctx.shadowBlur=16;
+  ctx.fillStyle='rgba(24,18,48,0.88)';ctx.beginPath();ctx.roundRect(bx-20,by,40,bh,20);ctx.fill();
+  ctx.strokeStyle=lvlCol;ctx.lineWidth=3.5;ctx.stroke();
+  ctx.restore();
+  // trilho vazio bem visivel (claro) por dentro da moldura
+  ctx.fillStyle='rgba(255,255,255,0.20)';ctx.beginPath();ctx.roundRect(bx-13,by+7,26,bh-14,13);ctx.fill();
+  // preenchimento grosso, cor por nivel (verde/verde claro/laranja/dourado)
+  if(fill>0){
+    const fh=Math.max(26,(bh-14)*fill);
+    const grad=ctx.createLinearGradient(0,by+bh,0,by);
+    if(streakLevel>=5){grad.addColorStop(0,'#e0a800');grad.addColorStop(1,'#ffe873');}
+    else if(streakLevel>=3){grad.addColorStop(0,'#e06a00');grad.addColorStop(1,'#ffb35c');}
+    else if(streakLevel>=2){grad.addColorStop(0,'#2f9e44');grad.addColorStop(1,'#c6ffb0');}
+    else{grad.addColorStop(0,'#1e7a34');grad.addColorStop(1,'#7ee787');}
+    ctx.save();ctx.shadowColor=lvlCol;ctx.shadowBlur=12;ctx.fillStyle=grad;ctx.beginPath();
+    ctx.roundRect(bx-13,by+bh-7-fh,26,fh,13);ctx.fill();ctx.restore();
+  }
+  // marcas de nivel (quartos do caminho ate o proximo multiplicador)
+  ctx.strokeStyle='rgba(0,0,0,0.55)';ctx.lineWidth=2.5;
+  for(let q=1;q<4;q++){const my=by+7+(bh-14)*q/4;
+    ctx.beginPath();ctx.moveTo(bx-13,my);ctx.lineTo(bx+13,my);ctx.stroke();}
+  ctx.strokeStyle='rgba(255,255,255,0.35)';ctx.lineWidth=1;
+  for(let q=1;q<4;q++){const my=by+8.5+(bh-14)*q/4;
+    ctx.beginPath();ctx.moveTo(bx-13,my);ctx.lineTo(bx+13,my);ctx.stroke();}
+  drawImg('skullYellow',bx,by-36,56,56);
+  // xN grande numa pilula abaixo da barra, inteiro dentro da tela
+  ctx.save();ctx.shadowColor=lvlCol;ctx.shadowBlur=12;
+  ctx.fillStyle='rgba(24,18,48,0.92)';ctx.beginPath();ctx.roundRect(bx-31,by+bh+10,62,46,14);ctx.fill();
+  ctx.strokeStyle=lvlCol;ctx.lineWidth=3;ctx.stroke();ctx.restore();
+  text('x'+streakLevel,bx,by+bh+34,'34px IronwoodStd',lvlCol);
   // notes
   for(const n of notes){
     if(n.hit)continue;
@@ -505,10 +685,18 @@ function drawPlaying(){
     const x=LANES[n.l].sx+(LANES[n.l].tx-LANES[n.l].sx)*p;
     const size=400*(0.17+0.15*p);
     let alpha=1;if(y>=900)alpha=Math.max(0,1-(y-900)/70);
-    drawImg('skull'+n.l,x,y,size,size,alpha);
+    const im=imgs['skull'+n.l];
+    if(im&&im.complete&&im.naturalWidth)drawImg('skull'+n.l,x,y,size,size,alpha);
+    else{ctx.save();ctx.globalAlpha=alpha;ctx.fillStyle=['#7CFC00','#00e5ff','#ffea00','#ff4081'][n.l];
+      ctx.beginPath();ctx.arc(x,y,size*0.32,0,7);ctx.fill();
+      ctx.fillStyle='#000';ctx.beginPath();ctx.arc(x-size*0.11,y-size*0.05,size*0.07,0,7);
+      ctx.arc(x+size*0.11,y-size*0.05,size*0.07,0,7);ctx.fill();ctx.restore();}
   }
   // targets
-  for(let i=0;i<4;i++)drawImg('target'+i,LANES[i].tx,TARGET_Y,130,130);
+  for(let i=0;i<4;i++){const tim=imgs['target'+i];
+    if(tim&&tim.complete&&tim.naturalWidth)drawImg('target'+i,LANES[i].tx,TARGET_Y,152,152);
+    else{ctx.save();ctx.strokeStyle=['#7CFC00','#00e5ff','#ffea00','#ff4081'][i];ctx.lineWidth=6;
+      ctx.beginPath();ctx.arc(LANES[i].tx,TARGET_Y,58,0,7);ctx.stroke();ctx.restore();}}
   // tap circles
   const tnow=performance.now();
   circles=circles.filter(c=>tnow-c.t0<c.dur);
@@ -577,12 +765,18 @@ function drawOverlay(){
     lines.forEach((l,i)=>text(l,270,215+i*27,'20px handjet','#fff'));
     iconBtn('btnCross',485,175,0.7,()=>{playUi('back');overlay=null;resumeGame();});
   }else if(overlay==='audio'){
-    text(['A MUSICA NAO TOCOU.','TOQUE PARA TENTAR','DE NOVO.'],270,330,'26px handjet','#fff');
+    text(['A MUSICA NAO TOCOU.','TOQUE PARA TENTAR','DE NOVO.'],270,320,'26px handjet','#fff');
+    if(lastAudioError)text(String(lastAudioError).slice(0,64),270,392,'15px handjet','rgba(255,255,255,0.75)');
+    const b=button(165,480,'start',true,0.65);hit(b.x,b.y,b.w,b.h,()=>{playUi('jukebox-start');overlay=null;startGame();});
+    const b2=button(375,480,'SELECT',true,0.65);hit(b2.x,b2.y,b2.w,b2.h,()=>{playUi('back');overlay=null;goJukebox();startPreview();});
+  }else if(overlay==='chart'){
+    text(['AS NOTAS NAO','CARREGARAM.','TOQUE PARA TENTAR','DE NOVO.'],270,320,'26px handjet','#fff');
+    if(lastAudioError)text(String(lastAudioError).slice(0,64),270,420,'15px handjet','rgba(255,255,255,0.75)');
     const b=button(165,480,'start',true,0.65);hit(b.x,b.y,b.w,b.h,()=>{playUi('jukebox-start');overlay=null;startGame();});
     const b2=button(375,480,'SELECT',true,0.65);hit(b2.x,b2.y,b2.w,b2.h,()=>{playUi('back');overlay=null;goJukebox();startPreview();});
   }else if(overlay==='leave'){
     text(['ARE YOU SURE YOU WANT TO','LEAVE THE GAME? YOU WILL','LOSE ALL YOUR PROGRESS'],270,330,'24px handjet','#fff');
-    const b=button(165,480,'LEAVE',true,0.65);hit(b.x,b.y,b.w,b.h,()=>{playUi('back');music.pause();overlay=null;goMenu();});
+    const b=button(165,480,'LEAVE',true,0.65);hit(b.x,b.y,b.w,b.h,()=>{playUi('back');music.pause();overlay=null;starting=false;startAttempt++;goMenu();});
     const b2=button(375,480,'CONTINUE',true,0.65);hit(b2.x,b2.y,b2.w,b2.h,()=>{playUi('confirm');overlay=null;resumeGame();});
   }
 }
@@ -639,7 +833,7 @@ const CHARACTERS=[
   {id:'random',name:['RANDOM']},
 ];
 function loadJSON(key,fallback){try{return Object.assign({},fallback,JSON.parse(localStorage.getItem(key)||'{}'));}catch(e){return Object.assign({},fallback);}}
-let settings=loadJSON('screamstar-settings',{gamma:1,musicVol:1,voiceVol:1,shake:true,glitch:true,noteSpeed:1});
+let settings=loadJSON('screamstar-settings',{gamma:1,musicVol:1,voiceVol:1,shake:true,glitch:true,noteSpeed:1,audioOffset:0});
 let tempSettings=null,settingsTab=0;
 let career=loadJSON('screamstar-career',{next:0,completed:[]});
 if(!Array.isArray(career.completed))career.completed=[];
@@ -668,13 +862,42 @@ function setView(v){view=v;viewT=performance.now();overlay=null;
     ['character','menu','settings','tutorials','jukebox'].includes(v)?'radial-gradient(120% 90% at 50% 42%,#5c0a18 0%,#2a020a 55%,#120106 100%)':'#000';
   setAmbience(ambienceForView(v));
   if(v==='title'&&actx&&uiBuf['title-swell'])playUi('title-swell',0.95);}
-function songPath(song){return A(song.audio||('music/'+song.id+'.mp3'));}
+/* v16: a musica mora em music/ no pacote GitHub e em assets/music/ na
+   previa Space — a v15 so tentava music/ e no iPhone dele deu 404 ->
+   overlay "A MUSICA NAO TOCOU". Agora tenta os dois layouts (e o alias
+   do mapa embutido), lembra o que funcionou e so desiste no fim. */
+const resolvedMusicPath={};
+function songCandidates(song){
+  const list=[];
+  const add=u=>{if(u&&!list.includes(u))list.push(u);};
+  add(resolvedMusicPath[song.id]);
+  // previa Space (__ASSETS__ embutido): assets/music/ primeiro;
+  // pacote GitHub: music/ primeiro. Alias do mapa e o outro layout
+  // ficam de fallback.
+  if(window.__ASSETS__){add('assets/music/'+song.id+'.mp3');}
+  else{add('music/'+song.id+'.mp3');}
+  add(A(song.audio||('music/'+song.id+'.mp3')));
+  add('assets/music/'+song.id+'.mp3');
+  add('music/'+song.id+'.mp3');
+  return list;
+}
+function songPath(song){return songCandidates(song)[0];}
 function preloadSongBlob(song){
   if(!song||blobCache[song.id]||blobFor===song.id)return;
   blobFor=song.id;
-  fetch(songPath(song)).then(r=>{if(!r.ok)throw new Error('music HTTP '+r.status);return r.blob();})
-    .then(b=>{blobCache[song.id]=URL.createObjectURL(b);})
-    .catch(()=>{}).then(()=>{if(blobFor===song.id)blobFor=null;});
+  const cands=songCandidates(song);let i=0;
+  const attempt=()=>{
+    if(i>=cands.length){if(blobFor===song.id)blobFor=null;return;}
+    const url=cands[i++];
+    fetch(url).then(r=>{if(!r.ok)throw new Error('music HTTP '+r.status);return r.blob();})
+      .then(b=>{
+        if(!b||b.size<50000||/text|html/.test(b.type||''))throw new Error('blob invalido '+(b?b.type+' '+b.size:'?'));
+        resolvedMusicPath[song.id]=url;
+        blobCache[song.id]=URL.createObjectURL(b);
+        if(blobFor===song.id)blobFor=null;
+      }).catch(()=>attempt());
+  };
+  attempt();
 }
 /* Preview nasce do toque: src + play() sincronos no handler, sem await.
    O blob da faixa escolhida pre-carrega em seguida para o START do jogo
@@ -691,7 +914,10 @@ function startPreview(){
   }
   previewAudio.volume=0.22*Math.min(1,Math.max(0,settings.musicVol));
   const p=previewAudio.play();
-  if(p&&p.catch)p.catch(err=>{lastAudioError='preview: '+((err&&err.name)||err);});
+  if(p&&p.catch)p.catch(err=>{
+    lastAudioError='preview: '+((err&&err.name)||err);
+    previewFallback(song);
+  });
   prefetchChart();
   if(blobTimer)clearTimeout(blobTimer);
   blobTimer=setTimeout(()=>preloadSongBlob(song),1200);
@@ -701,15 +927,31 @@ previewAudio.addEventListener('timeupdate',()=>{
     try{previewAudio.currentTime=previewStartAt;}catch(e){}
   }
 });
+let previewAttempt={};
+function previewFallback(song){
+  if(!song||view!=='jukebox')return;
+  const cands=songCandidates(song);
+  const cur=previewAttempt[song.id]||0;
+  if(cur+1>=cands.length)return;
+  previewAttempt[song.id]=cur+1;
+  previewAudio.src=cands[cur+1];
+  const p=previewAudio.play();
+  if(p&&p.catch)p.catch(err=>{lastAudioError='preview: '+((err&&err.name)||err);previewFallback(song);});
+  else resolvedMusicPath[song.id]=cands[cur+1];
+}
+previewAudio.addEventListener('error',()=>{
+  const song=songs[selSong];
+  if(song&&previewFor===song.id&&previewAudio.currentTime===0)previewFallback(song);
+});
 function stopPreview(){try{previewAudio.pause();}catch(e){}}
 function goTitle(){stopPreview();setView('title');}
-function goMenu(){stopPreview();setView('menu');}
+function goMenu(){stopPreview();starting=false;setView('menu');}
 function goCharacter(m){
   mode=m||mode;stopPreview();
   if(mode==='career')selSong=Math.min(career.next,songs.length-1);
   setView('character');
 }
-function goJukebox(){setView('jukebox');}
+function goJukebox(){starting=false;setView('jukebox');}
 let rouletteUntil=0,roulettePick=-1,confirmPending=false;
 function confirmCharacter(){
   if(performance.now()<rouletteUntil||confirmPending)return;
@@ -1445,10 +1687,12 @@ function drawSettings(){
     });
     hitAreas[hitAreas.length-1].slider={x:sx,w:sw,min:0.6,max:1.4,onChange:v=>{s.gamma=v;applySettings(s);}};
   }else if(settingsTab===1){
-    slider(px,panelY+104,pw,'MUSIC VOLUME',s.musicVol,0,1,
+    slider(px,panelY+84,pw,'MUSIC VOLUME',s.musicVol,0,1,
       v=>Math.round(v*100)+'%',v=>{s.musicVol=v;applySettings(s);});
-    slider(px,panelY+228,pw,'VOICES VOLUME',s.voiceVol,0,1,
+    slider(px,panelY+190,pw,'VOICES VOLUME',s.voiceVol,0,1,
       v=>Math.round(v*100)+'%',v=>{s.voiceVol=v;});
+    slider(px,panelY+296,pw,'AUDIO OFFSET',s.audioOffset||0,-200,200,
+      v=>(v>0?'+':'')+Math.round(v)+'ms',v=>{s.audioOffset=Math.round(v/5)*5;});
   }else if(settingsTab===2){
     toggleRow(px,panelY+96,pw,'SCREEN SHAKE',s.shake,()=>{s.shake=!s.shake;playUi('toggle',0.8);});
     toggleRow(px,panelY+204,pw,'GLITCH EFFECTS',s.glitch,()=>{s.glitch=!s.glitch;playUi('toggle',0.8);});
@@ -1491,11 +1735,42 @@ function drawCharacterBadge(x,y){
 
 /* ---------- input (single tap, pointerdown) ---------- */
 let dragStart=null,dragMoved=false,jukeDragX=null,downView=null;
+let downX=0,downY=0,downT=0;
+/* v15: deslizar da borda volta pra tras (pedido do Rodrigo, igual aos
+   outros jogos). Borda esquerda -> direita e o gesto principal; na
+   gameplay o swipe PAUSA e abre o sair (nao sai direto no meio da
+   musica). Toque na faixa da borda (x<28) nao dispara botao/nota. */
+function goBack(){
+  playUi('back');starting=false;startAttempt++;
+  if(overlay){overlay=null;resumeGame();return;}
+  switch(view){
+    case 'difficulty':goTitle();break;
+    case 'menu':setView('difficulty');break;
+    case 'character':goMenu();break;
+    case 'jukebox':stopPreview();goCharacter(mode);break;
+    case 'settings':case 'tutorials':goMenu();break;
+    case 'warning':if(warningReturn==='tutorials')setView('tutorials');else goMenu();break;
+    case 'select':goJukebox();startPreview();break;
+    case 'completed':case 'scoreboard':goMenu();break;
+    case 'playing':overlay='leave';pauseGame();break;
+  }
+}
+function edgeSwipeBack(p){
+  if(downView!==view)return false;
+  const dx=p.x-downX,dy=Math.abs(p.y-downY);
+  if(dy>90||performance.now()-downT>900)return false;
+  const fromLeft=downX<70&&dx>65;
+  const fromRight=downX>W-70&&dx<-65&&view!=='playing'&&view!=='jukebox';
+  if(fromLeft||fromRight){goBack();return true;}
+  return false;
+}
 function toGame(e){const r=cv.getBoundingClientRect();
   return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H};}
 cv.addEventListener('pointerdown',e=>{
   e.preventDefault();unlockAudio();
   const p=toGame(e);dragStart={y:p.y,scroll:listScroll};dragMoved=false;jukeDragX=p.x;downView=view;
+  downX=p.x;downY=p.y;downT=performance.now();
+  if(p.x<28)return; // faixa da borda: espera o swipe, nao dispara toque
   for(let i=hitAreas.length-1;i>=0;i--){const a=hitAreas[i];
     if(a.slider&&p.x>=a.x&&p.x<=a.x+a.w&&p.y>=a.y&&p.y<=a.y+a.h){
       activeSlider=a.slider;a.fn(p.x,p.y);return;}}
@@ -1527,6 +1802,7 @@ cv.addEventListener('pointermove',e=>{
 });
 cv.addEventListener('pointerup',e=>{
   if(activeSlider){activeSlider=null;dragStart=null;return;}
+  if(edgeSwipeBack(toGame(e))){jukeDragX=null;dragStart=null;return;}
   if(view==='jukebox'&&downView==='jukebox'&&jukeDragX!==null){
     const p=toGame(e),dx=p.x-jukeDragX;jukeDragX=null;dragStart=null;
     if(Math.abs(dx)>55)jukeboxMove(dx<0?1:-1);
@@ -1578,7 +1854,7 @@ requestAnimationFrame(frame);
 window.__scream={get view(){return view},get score(){return score},get maxScore(){return maxScore},
   get streak(){return streak},get notes(){return notes.length},get songs(){return songs.map(s=>s.id)},
   get selSong(){return selSong},get selDiff(){return selDiff},get musicSrc(){return music.src},
-  get overlay(){return overlay},get lastSfx(){return lastSfx},get lastAudioError(){return lastAudioError},
+  get overlay(){return overlay},get lastSfx(){return lastSfx},get voiceLog(){return voiceLog.slice()},goBack,get lastAudioError(){return lastAudioError},
   get musicPaused(){return music.paused},get musicReady(){return music.readyState},
   tapLane,startGame,goSelect,setSel:(i,d)=>{selSong=i;if(d!==undefined)selDiff=d;},
   musicMs,realMaxScore,seek:s=>{music.currentTime=s;},
