@@ -135,6 +135,7 @@ const imgs={};let imgsLoaded=0;const imgsTotal=Object.keys(IMG_SRC).length;
 for(const k in IMG_SRC){const im=new Image();im.onload=()=>imgsLoaded++;im.onerror=()=>imgsLoaded++;im.src=A(IMG_SRC[k]);imgs[k]=im;}
 
 /* ---------- state ---------- */
+const GAME_VERSION='v42'; /* mostrado no loading junto da % (pedido Rodrigo) */
 let view='loading';           // loading|warning|select|playing|completed|scoreboard
 let overlay=null;             // null|help|leave
 /* v27 instrumentos (aprovado 2026-12-23): NORMAL padrao + GUITARRA/
@@ -142,7 +143,7 @@ let overlay=null;             // null|help|leave
 const INSTRUMENTS=[['normal','NORMAL'],['guitarra','GUITARRA'],['baixo','BAIXO'],['bateria','BATERIA']];
 let selInstrument=INSTRUMENTS.some(([k])=>k===localStorage.getItem('screamstar-instrument'))
   ?localStorage.getItem('screamstar-instrument'):'normal';
-const INSTRUMENT_COUNTS={"guitarra":{"ost-dreamseeker":[14,22,32,42],"youtopia":[278,455,837,1024],"kool-aid":[364,519,787,947],"top-10-statues-that-cried-blood":[395,600,1019,1385],"limousine":[437,583,885,1033],"darkside":[230,374,558,643],"a-bullet-w-my-name-on":[356,615,976,1171],"ost-spiritual":[116,171,252,266],"n-a":[280,357,448,605],"lost":[346,547,907,1147],"strangers":[452,658,925,1024],"r-i-p-duskcore-remix":[259,408,662,956],"amen":[220,419,639,817],"ost-puss-e":[344,528,756,971],"die4u":[327,505,673,800],"dig-it":[324,487,701,853]},"baixo":{"ost-dreamseeker":[10,16,24,32],"youtopia":[272,529,875,940],"kool-aid":[293,397,602,687],"top-10-statues-that-cried-blood":[292,421,618,789],"limousine":[326,506,726,788],"darkside":[203,369,703,720],"a-bullet-w-my-name-on":[207,378,569,774],"ost-spiritual":[150,175,184,196],"n-a":[224,281,351,417],"lost":[250,447,783,934],"strangers":[282,437,612,695],"r-i-p-duskcore-remix":[219,321,491,655],"amen":[224,385,562,742],"ost-puss-e":[204,247,299,382],"die4u":[322,391,575,694],"dig-it":[295,476,614,739]},"bateria":{"a-bullet-w-my-name-on":[263,541,868,975],"amen":[231,292,638,972],"darkside":[204,411,646,718],"die4u":[375,449,655,820],"dig-it":[290,330,514,839],"kool-aid":[428,487,720,808],"limousine":[429,504,703,850],"lost":[294,627,967,1158],"n-a":[332,387,482,582],"ost-dreamseeker":[12,17,29,38],"ost-puss-e":[169,293,351,567],"ost-spiritual":[181,273,375,464],"r-i-p-duskcore-remix":[234,496,741,973],"strangers":[231,484,826,957],"top-10-statues-that-cried-blood":[241,504,805,1022],"youtopia":[276,572,856,988]}};
+const INSTRUMENT_COUNTS={"guitarra":{"ost-dreamseeker":[14,22,32,42],"youtopia":[278,455,837,1024],"kool-aid":[364,519,787,947],"top-10-statues-that-cried-blood":[395,600,1019,1385],"limousine":[437,583,885,1033],"darkside":[230,374,558,643],"a-bullet-w-my-name-on":[356,615,976,1171],"ost-spiritual":[116,171,252,266],"n-a":[280,357,448,605],"lost":[346,547,907,1147],"strangers":[452,658,925,1024],"r-i-p-duskcore-remix":[259,408,662,956],"amen":[220,419,639,817],"ost-puss-e":[344,528,756,971],"die4u":[327,505,673,800],"dig-it":[324,487,701,853],"mantra":[423,584,768,949]},"baixo":{"ost-dreamseeker":[10,16,24,32],"youtopia":[272,529,875,940],"kool-aid":[293,397,602,687],"top-10-statues-that-cried-blood":[292,421,618,789],"limousine":[326,506,726,788],"darkside":[203,369,703,720],"a-bullet-w-my-name-on":[207,378,569,774],"ost-spiritual":[150,175,184,196],"n-a":[224,281,351,417],"lost":[250,447,783,934],"strangers":[282,437,612,695],"r-i-p-duskcore-remix":[219,321,491,655],"amen":[224,385,562,742],"ost-puss-e":[204,247,299,382],"die4u":[322,391,575,694],"dig-it":[295,476,614,739]},"bateria":{"a-bullet-w-my-name-on":[263,541,868,975],"amen":[231,292,638,972],"darkside":[204,411,646,718],"die4u":[375,449,655,820],"dig-it":[290,330,514,839],"kool-aid":[428,487,720,808],"limousine":[429,504,703,850],"lost":[294,627,967,1158],"n-a":[332,387,482,582],"ost-dreamseeker":[12,17,29,38],"ost-puss-e":[169,293,351,567],"ost-spiritual":[181,273,375,464],"r-i-p-duskcore-remix":[234,496,741,973],"strangers":[231,484,826,957],"top-10-statues-that-cried-blood":[241,504,805,1022],"youtopia":[276,572,856,988],"mantra":[347,642,997,1248]}};
 function songCount(song){
   if(!song)return null;
   if(selInstrument!=='normal'){
@@ -1261,7 +1262,7 @@ function frame(){
   ctx.fillStyle='#000';ctx.fillRect(-12,-12,W+24,H+24);
   if(view==='loading'){
     drawImg('bgMobile',270,480,540,960);drawImg('logo',270,400,200,136);
-    text('LOADING… '+Math.floor(imgsLoaded/imgsTotal*100)+'%',270,540,'24px handjet','#fff');
+    text(GAME_VERSION+'  LOADING… '+Math.floor(imgsLoaded/imgsTotal*100)+'%',270,540,'24px handjet','#fff');
     if(imgsLoaded>=imgsTotal&&songs.length)setView('coderain');
   }
   else if(view==='coderain'){drawCodeRain();
