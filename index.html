@@ -132,6 +132,20 @@ for(const k in IMG_SRC){const im=new Image();im.onload=()=>imgsLoaded++;im.onerr
 /* ---------- state ---------- */
 let view='loading';           // loading|warning|select|playing|completed|scoreboard
 let overlay=null;             // null|help|leave
+/* v27 instrumentos (aprovado 2026-12-23): NORMAL padrao + GUITARRA/
+   BAIXO/BATERIA, escolha persiste entre musicas/sessoes. */
+const INSTRUMENTS=[['normal','NORMAL'],['guitarra','GUITARRA'],['baixo','BAIXO'],['bateria','BATERIA']];
+let selInstrument=INSTRUMENTS.some(([k])=>k===localStorage.getItem('screamstar-instrument'))
+  ?localStorage.getItem('screamstar-instrument'):'normal';
+const INSTRUMENT_COUNTS={"guitarra":{"ost-dreamseeker":[14,22,32,42],"youtopia":[278,455,837,1024],"kool-aid":[364,519,787,947],"top-10-statues-that-cried-blood":[395,600,1019,1385],"limousine":[437,583,885,1033],"darkside":[230,374,558,643],"a-bullet-w-my-name-on":[356,615,976,1171],"ost-spiritual":[116,171,252,266],"n-a":[280,357,448,605],"lost":[346,547,907,1147],"strangers":[452,658,925,1024],"r-i-p-duskcore-remix":[259,408,662,956],"amen":[220,419,639,817],"ost-puss-e":[344,528,756,971],"die4u":[327,505,673,800],"dig-it":[324,487,701,853]},"baixo":{"ost-dreamseeker":[10,16,24,32],"youtopia":[272,529,875,940],"kool-aid":[293,397,602,687],"top-10-statues-that-cried-blood":[292,421,618,789],"limousine":[326,506,726,788],"darkside":[203,369,703,720],"a-bullet-w-my-name-on":[207,378,569,774],"ost-spiritual":[150,175,184,196],"n-a":[224,281,351,417],"lost":[250,447,783,934],"strangers":[282,437,612,695],"r-i-p-duskcore-remix":[219,321,491,655],"amen":[224,385,562,742],"ost-puss-e":[204,247,299,382],"die4u":[322,391,575,694],"dig-it":[295,476,614,739]},"bateria":{"ost-dreamseeker":[12,20,30,40],"youtopia":[533,767,984,1202],"kool-aid":[464,648,856,1058],"top-10-statues-that-cried-blood":[463,668,939,1306],"limousine":[446,597,779,892],"darkside":[382,588,720,792],"a-bullet-w-my-name-on":[476,695,978,1177],"ost-spiritual":[194,318,448,520],"n-a":[393,519,618,725],"lost":[572,889,1165,1500],"strangers":[454,717,899,1043],"r-i-p-duskcore-remix":[460,667,846,1211],"amen":[366,643,898,1117],"ost-puss-e":[490,705,898,1125],"die4u":[381,583,789,907],"dig-it":[338,518,663,898]}};
+function songCount(song){
+  if(!song)return null;
+  if(selInstrument!=='normal'){
+    const c=INSTRUMENT_COUNTS[selInstrument]&&INSTRUMENT_COUNTS[selInstrument][song.id];
+    if(c)return c[selDiff];
+  }
+  return song.counts?song.counts[selDiff]:null;
+}
 let songs=[],selSong=0,selDiff=Math.min(3,Math.max(0,parseInt(localStorage.getItem('screamstar-diff')||'1',10)||0));
 let listScroll=0;
 let chart=null,notes=[],score=0,maxScore=0,streak=0,streakLevel=1;
@@ -421,20 +435,25 @@ async function loadSongs(){
   const pref=songs.findIndex(s=>s.id==='youtopia');if(pref>=0)selSong=pref;
 }
 const chartCache={};
+function chartKey(song){return (selInstrument==='normal'?'':selInstrument+'/')+song.id;}
 function chartCandidates(song){
   const list=[];const add=u=>{if(u&&!list.includes(u))list.push(u);};
-  // GitHub: charts/ na raiz. Previa Space: charts embutidos (__CHARTS__)
-  // ou assets/charts/. Tenta todos, igual songCandidates (v17: chart
-  // 404 engolido = musica tocando sem nenhuma nota).
-  if(window.__ASSETS__)add('assets/charts/'+song.id+'.json');
-  add('charts/'+song.id+'.json');
-  add(A('charts/'+song.id+'.json'));
-  add('assets/charts/'+song.id+'.json');
+  // GitHub: charts/ na raiz (instrumentos em charts/<instrumento>/).
+  // Previa Space: charts embutidos (__CHARTS__) ou assets/charts/.
+  // Tenta todos, igual songCandidates (v17: chart 404 engolido =
+  // musica tocando sem nenhuma nota). Lazy: so o chart do instrumento
+  // e da musica escolhidos e baixado.
+  const rel='charts/'+chartKey(song)+'.json';
+  if(window.__ASSETS__)add('assets/'+rel);
+  add(rel);
+  add(A(rel));
+  add('assets/'+rel);
   return list;
 }
 function loadChart(song){
-  if(window.__CHARTS__&&window.__CHARTS__[song.id])return Promise.resolve(window.__CHARTS__[song.id]);
-  if(!chartCache[song.id]){
+  const key=chartKey(song);
+  if(window.__CHARTS__&&window.__CHARTS__[key])return Promise.resolve(window.__CHARTS__[key]);
+  if(!chartCache[key]){
     const cands=chartCandidates(song);let i=0;
     const attempt=()=>{
       if(i>=cands.length)throw new Error('chart nao encontrado: '+cands.join(', '));
@@ -449,11 +468,11 @@ function loadChart(song){
           return d;
         }).catch(e=>{if(i<cands.length)return attempt();throw e;});
     };
-    chartCache[song.id]=attempt();
+    chartCache[key]=attempt();
   }
-  return chartCache[song.id];
+  return chartCache[key];
 }
-function prefetchChart(){const s=songs[selSong];if(s)loadChart(s).catch(()=>{delete chartCache[s.id];});}
+function prefetchChart(){const s=songs[selSong];if(s)loadChart(s).catch(()=>{delete chartCache[chartKey(s)];});}
 function chartNotes(data,diff){
   const key=['connection','purpose','empathy','creativity'][diff];
   const list=(data.difficulties&&data.difficulties[key]&&data.difficulties[key].notes)||(data.charts&&data.charts[key])||data[key]||data.notes||[];
@@ -500,7 +519,7 @@ function startGame(){
     chart=data;notes=chartNotes(data,selDiff);
     maxScore=realMaxScore(notes);
     if(!notes.length)failStart(new Error('chart vazio p/ '+song.id),'chart');
-  }).catch(err=>{delete chartCache[song.id];
+  }).catch(err=>{delete chartCache[chartKey(song)];
     if(attempt!==startAttempt)return;
     starting=false;
     if(view==='playing')failStart(err,'chart');});
@@ -533,7 +552,7 @@ function levelOver(){
   const prev=JSON.parse(localStorage.getItem('screamstar-scores')||'[]');
   const best=prev.length?Math.max(...prev.map(e=>e.score)):0;
   newRecord=score>best&&score>0;
-  prev.push({score,song:song?song.title:'',diff:LEVELS[selDiff],date:Date.now()});
+  prev.push({score,song:song?song.title:'',diff:LEVELS[selDiff],instrument:selInstrument,date:Date.now()});
   prev.sort((a,b)=>b.score-a.score);
   localStorage.setItem('screamstar-scores',JSON.stringify(prev.slice(0,20)));
   if(mode==='career'&&selSong===career.next){
@@ -867,7 +886,7 @@ function drawSelect(){
     while(ctx.measureText(title).width>285&&title.length>4)title=title.slice(0,-2);
     if(title!==s.title)title+='…';
     text(title,96,y,'22px handjet','#fff','left');
-    const cnt=s.counts?s.counts[selDiff]:null;
+    const cnt=songCount(s);
     text(fmtDur(s.durationMs||0)+(cnt?'  ·  '+cnt+' skulls':''),492,y,'19px handjet','#ccc','right');
   });
   ctx.restore();
@@ -1901,6 +1920,40 @@ const JUKE_SCORE={'ost-dreamseeker':40.7,'dig-it':51.3,'amen':53.4,'limousine':5
   'darkside':66.7,'kool-aid':68.6,'a-bullet-w-my-name-on':70.6,'die4u':71.0,
   'ost-puss-e':71.1,'n-a':71.2,'strangers':74.6,'r-i-p-duskcore-remix':77.1};
 let jukeNeedle={theta:0,omega:0,last:0,songId:null,changeT:0};
+/* v27 seletor de instrumento (previa aprovada): fileira fina acima
+   do START, pilula translucida so com contorno fino e veu verde
+   leve — sem retangulo preto, sem feixe, sem bolinha. Toque unico
+   troca na hora, sem iniciar nem trocar de musica; persiste. */
+function drawInstrumentSelector(){
+  const SEG=[108,144,96,120],X0=36,Y=682,H=34;
+  ctx.save();
+  ctx.beginPath();ctx.roundRect(X0,Y-H/2,468,H,H/2);
+  ctx.fillStyle='rgba(6,26,12,0.25)';ctx.fill();
+  ctx.strokeStyle='rgba(255,255,255,0.36)';ctx.lineWidth=1.4;ctx.stroke();
+  ctx.strokeStyle='rgba(255,255,255,0.22)';ctx.lineWidth=1;
+  let cx=X0;
+  SEG.slice(0,3).forEach(w=>{cx+=w;ctx.beginPath();ctx.moveTo(cx,Y-11);ctx.lineTo(cx,Y+11);ctx.stroke();});
+  const sel=INSTRUMENTS.findIndex(([k])=>k===selInstrument);
+  const sx=X0+SEG.slice(0,sel).reduce((a,b)=>a+b,0);
+  ctx.beginPath();ctx.roundRect(sx+3,Y-H/2+3,SEG[sel]-6,H-6,(H-6)/2);
+  ctx.fillStyle='rgba(57,255,77,0.16)';ctx.fill();
+  ctx.strokeStyle='#5cff78';ctx.lineWidth=2;
+  ctx.shadowColor='rgba(57,255,77,0.8)';ctx.shadowBlur=8;ctx.stroke();
+  ctx.restore();
+  cx=X0;
+  INSTRUMENTS.forEach(([key,label],i)=>{
+    const on=key===selInstrument;
+    gothic(label,cx+SEG[i]/2,Y+1,21,on?'#8cffa5':'rgba(255,255,255,0.7)','center',
+      on?'rgba(30,200,60,0.85)':'rgba(0,0,0,0.55)');
+    hit(cx,Y-24,SEG[i],48,()=>{
+      const changed=selInstrument!==key;
+      selInstrument=key;
+      localStorage.setItem('screamstar-instrument',key);
+      if(changed){playUi('move',0.7);prefetchChart();}
+    });
+    cx+=SEG[i];
+  });
+}
 function drawJukebox(){
   const song=songs[selSong];
   const t=performance.now()/1000;
@@ -2010,21 +2063,24 @@ function drawJukebox(){
   }
   hit(80,40,380,590,()=>{playUi('jukebox-start');startGame();});
   // controles na zona do polegar, sem painel quebrando a cena
-  gothic('‹',58,700,88,'#fff','center','rgba(0,255,120,0.7)');
-  gothic('›',482,700,88,'#fff','center','rgba(0,255,120,0.7)');
-  hit(0,624,128,152,()=>jukeboxMove(-1));
-  hit(412,624,128,152,()=>jukeboxMove(1));
-  ctx.save();ctx.beginPath();ctx.roundRect(178,672,184,56,28);
+  // v27: bloco inferior desce p/ caber o seletor de instrumento
+  // (previa aprovada: seletor y682, START 742, info 802)
+  gothic('‹',58,742,88,'#fff','center','rgba(0,255,120,0.7)');
+  gothic('›',482,742,88,'#fff','center','rgba(0,255,120,0.7)');
+  hit(0,690,128,120,()=>jukeboxMove(-1));
+  hit(412,690,128,120,()=>jukeboxMove(1));
+  ctx.save();ctx.beginPath();ctx.roundRect(178,714,184,56,28);
   ctx.fillStyle='rgba(10,40,18,0.92)';ctx.fill();
   ctx.strokeStyle='#39ff4d';ctx.lineWidth=3;ctx.shadowColor='rgba(57,255,77,0.8)';ctx.shadowBlur=12;ctx.stroke();
   ctx.restore();
-  text('START',270,701,'40px handjet','#fff');
-  hit(178,664,184,72,()=>{playUi('jukebox-start');startGame();});
+  text('START',270,743,'40px handjet','#fff');
+  hit(178,706,184,72,()=>{playUi('jukebox-start');startGame();});
+  drawInstrumentSelector();
   if(song){
-    const cnt=song.counts?song.counts[selDiff]:null;
+    const cnt=songCount(song);
     const done=career.completed.includes(selSong)?' · ✓':'';
     text((selSong+1)+' / '+songs.length+' · '+fmtDur(song.durationMs||0)+(cnt?' · '+cnt+' skulls':'')+done,
-      270,782,'23px handjet','rgba(255,255,255,0.96)');
+      270,802,'23px handjet','rgba(255,255,255,0.96)');
   }
   gothic('‹ BACK',66,884,27,'rgba(255,255,255,0.92)','center','rgba(0,255,120,0.5)');
   hit(0,848,140,76,()=>{playUi('back');setView('character');});
@@ -2312,6 +2368,7 @@ cv.addEventListener('pointerup',e=>{
   if(edgeSwipeBack(toGame(e))){jukeDragX=null;dragStart=null;return;}
   if(view==='jukebox'&&downView==='jukebox'&&jukeDragX!==null){
     const p=toGame(e),dx=p.x-jukeDragX;jukeDragX=null;dragStart=null;
+    if(downY>=654&&downY<=710)return; // comecou no seletor de instrumento
     if(Math.abs(dx)>55)jukeboxMove(dx<0?1:-1);
     else if(p.x>=80&&p.x<=460&&p.y>=40&&p.y<=630){playUi('jukebox-start');startGame();}
     return;
@@ -2361,7 +2418,7 @@ requestAnimationFrame(frame);
 /* test hook (no visible UI) */
 window.__scream={get view(){return view},get score(){return score},get maxScore(){return maxScore},
   get streak(){return streak},get notes(){return notes.length},get songs(){return songs.map(s=>s.id)},
-  get selSong(){return selSong},get selDiff(){return selDiff},get musicSrc(){return music.src},
+  get selSong(){return selSong},get selDiff(){return selDiff},get selInstrument(){return selInstrument},setInstrument:k=>{selInstrument=k;localStorage.setItem('screamstar-instrument',k);},get musicSrc(){return music.src},
   get overlay(){return overlay},get lastSfx(){return lastSfx},get voiceLog(){return voiceLog.slice()},goBack,get lastAudioError(){return lastAudioError},
   get musicPaused(){return music.paused},get musicReady(){return music.readyState},
   get screamUnits(){return screamUnits},get screamActive(){return screamActive},
@@ -2374,7 +2431,7 @@ window.__scream={get view(){return view},get score(){return score},get maxScore(
   get mode(){return mode},get career(){return career},get settings(){return settings},
   get previewPaused(){return previewAudio.paused},get previewSrc(){return previewAudio.src},
   get previewTime(){return previewAudio.currentTime},get uiCounts(){return Object.assign({},uiCounts)},get ambience(){return ambienceName},
-  goto:v=>setView(v),setChar:i=>{selChar=i;},confirmCharacter,goMenu,goCharacter,jukeboxMove};
+  goto:v=>setView(v),goJukebox,loadChartFor:(i,k)=>{if(k)selInstrument=k;return loadChart(songs[i]);},setChar:i=>{selChar=i;},confirmCharacter,goMenu,goCharacter,jukeboxMove};
 </script>
 </body>
 </html>
