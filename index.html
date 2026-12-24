@@ -138,7 +138,7 @@ const imgs={};let imgsLoaded=0;const imgsTotal=Object.keys(IMG_SRC).length;
 for(const k in IMG_SRC){const im=new Image();im.onload=()=>imgsLoaded++;im.onerror=()=>imgsLoaded++;im.src=A(IMG_SRC[k]);imgs[k]=im;}
 
 /* ---------- state ---------- */
-const GAME_VERSION='v44'; /* mostrado no loading junto da % (pedido Rodrigo) */
+const GAME_VERSION='v45'; /* mostrado no loading junto da % (pedido Rodrigo) */
 let view='loading';           // loading|warning|select|playing|completed|scoreboard
 let overlay=null;             // null|help|leave
 /* v27 instrumentos (aprovado 2026-12-23): NORMAL padrao + GUITARRA/
@@ -742,7 +742,25 @@ function updatePlaying(){
 }
 
 /* ---------- SCREAM MODE sprites/texturas pre-renderizados ---------- */
-const greenSkulls=[null,null,null,null],auraSkulls=[null,null,null,null];
+const greenSkulls=[null,null,null,null],auraSkulls=[null,null,null,null],ghostSkulls=[null,null,null,null];
+const GHOST_COLORS=['rgba(255,59,48,0.9)','rgba(255,214,10,0.9)','rgba(255,47,214,0.9)','rgba(255,179,200,0.9)'];
+function makeGhostSkulls(){
+  for(let i=0;i<4;i++){
+    if(ghostSkulls[i])continue;
+    const im=imgs['skull'+i];
+    if(!im||!im.complete||!im.naturalWidth)continue;
+    /* v45: silhueta borrada da propria caveira (so a volta/contorno),
+       pre-renderizada uma vez; desenhada repetida e desvanecendo vira
+       o borrao fantasma reto atras da nota segurada */
+    const c=document.createElement('canvas');c.width=c.height=140; /* pequeno de proposito: ao ampliar vira borrao suave, sem costela */
+    const g=c.getContext('2d');
+    g.shadowColor=GHOST_COLORS[i];g.shadowBlur=16;
+    for(let r=0;r<4;r++)g.drawImage(im,20,20,100,100);
+    g.globalCompositeOperation='source-in';
+    g.fillStyle=GHOST_COLORS[i];g.fillRect(0,0,140,140);
+    ghostSkulls[i]=c;
+  }
+}
 function makeGreenSkulls(){
   for(let i=0;i<4;i++){
     if(greenSkulls[i])continue;
@@ -1087,30 +1105,29 @@ function drawPlaying(){
   const songFrac=(music.duration&&isFinite(music.duration))?Math.min(1,music.currentTime/music.duration):0;
   drawGameHud(songs[selSong]?songs[selSong].title:'',songFrac,score,maxScore,streak);
   drawLiquidBar(498,520,400,performance.now());
-  // v44 sustain: rastro de cabecinhas de caveira seguindo a lane
-  // (pedido Rodrigo: mais bonito que linha reta; notas repetidas
-  //  desenhadas depois, por cima do rastro)
+  // v45 sustain: borrao fantasma no formato da caveira (silhueta/contorno
+  // desfocado, reto atras da nota, desvanecendo ate o fim do sustain;
+  // pedido Rodrigo — NAO mini caveirinhas, NAO linha reta)
+  makeGhostSkulls();
   for(const n of notes){
     if(!n.s||n.missed||n.susBroken)continue;
     const dtH=n.ti-now,dtT=n.ti+n.s-now;
     if(dtH>FALL_MS||dtT<-80)continue;
-    const im=imgs['skull'+n.l];
-    const step=105; /* ms entre cabecinhas */
+    const ghost=ghostSkulls[n.l];
+    const step=90; /* fantasmas espacados: caveira fantasma reconhecivel, nao feixe */ /* ms entre fantasmas: perto o bastante pra virar borrao continuo */
     for(let tt=Math.max(n.ti,now-step);tt<=n.ti+n.s;tt+=step){
       const dt=tt-now;if(dt>FALL_MS)continue;
       const p=1-dt/FALL_MS;
       if(p<0||p>1.06)continue;
       const frac=(tt-n.ti)/n.s;               // 0 cabeca -> 1 fim
-      const x=LANES[n.l].sx+(LANES[n.l].tx-LANES[n.l].sx)*p
-              +Math.sin(frac*9+n.l*1.7)*5*p; /* leve balanco do rastro */
+      const x=LANES[n.l].sx+(LANES[n.l].tx-LANES[n.l].sx)*p; /* reto, sem balanco */
       const y=START_Y+(TARGET_Y-START_Y)*p;
-      const size=(84+66*p)*0.46*(1-frac*0.35);
-      const alpha=(n.holding?0.95:0.72)*(1-frac*0.45);
-      ctx.save();ctx.globalAlpha=Math.max(0.18,alpha);
-      if(n.holding){ctx.shadowColor='rgba(60,255,120,0.95)';ctx.shadowBlur=16;}
-      if(im&&im.complete&&im.naturalWidth)ctx.drawImage(im,x-size/2,y-size/2,size,size);
-      else{ctx.fillStyle=['#7CFC00','#00e5ff','#ffea00','#ff4081'][n.l];
-        ctx.beginPath();ctx.arc(x,y,size*0.32,0,7);ctx.fill();}
+      const size=(84+66*p)*1.22*(1-frac*0.10); /* fantasma um pouco maior: so a volta aparece */
+      const alpha=(n.holding?0.30:0.24)*Math.pow(1-frac,0.9);
+      if(alpha<0.015)continue;
+      ctx.save();ctx.globalAlpha=alpha;
+      ctx.globalCompositeOperation='screen';
+      if(ghost)ctx.drawImage(ghost,x-size/2,y-size/2,size,size);
       ctx.restore();
     }
   }
