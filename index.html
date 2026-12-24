@@ -16,11 +16,11 @@
 <style>
   @font-face{font-family:'IronwoodStd';src:url('assets/fonts/IronwoodStd.otf') format('opentype');font-display:swap}
   @font-face{font-family:'handjet';src:url('assets/fonts/handjet.ttf') format('truetype');font-display:swap}
-  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{height:100%;background:#000;overflow:hidden}
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
+  html,body{height:100%;background:#000;overflow:hidden;touch-action:none;-webkit-touch-callout:none}
   body{display:flex;align-items:center;justify-content:center;font-family:'handjet',monospace}
-  #wrap{position:relative;width:min(100vw,calc(100dvh * 540 / 960));aspect-ratio:540/960}
-  canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+  #wrap{position:relative;width:min(100vw,calc(100dvh * 540 / 960));aspect-ratio:540/960;touch-action:none;-webkit-touch-callout:none}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none}
   .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 </style>
 </head>
@@ -35,6 +35,9 @@
 const W=540;let H=960;
 const PLAY_H=Math.max(960,Math.min(1260,Math.round(540*(window.innerHeight||1170)/(window.innerWidth||540))||1170));
 const cv=document.getElementById('game'),ctx=cv.getContext('2d');
+/* v44 iPhone: segurar nao pode abrir balaozinho/callout nem selecionar */
+for(const ev of['contextmenu','selectstart','dragstart','gesturestart'])
+  document.addEventListener(ev,e=>e.preventDefault(),{passive:false});
 const DPR=Math.min(2,window.devicePixelRatio||1);
 function setCanvasH(h){if(h===H&&cv.width===W*DPR)return;H=h;TARGET_Y=H-88;START_Y=TARGET_Y-352;
   cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);
@@ -135,7 +138,7 @@ const imgs={};let imgsLoaded=0;const imgsTotal=Object.keys(IMG_SRC).length;
 for(const k in IMG_SRC){const im=new Image();im.onload=()=>imgsLoaded++;im.onerror=()=>imgsLoaded++;im.src=A(IMG_SRC[k]);imgs[k]=im;}
 
 /* ---------- state ---------- */
-const GAME_VERSION='v43'; /* mostrado no loading junto da % (pedido Rodrigo) */
+const GAME_VERSION='v44'; /* mostrado no loading junto da % (pedido Rodrigo) */
 let view='loading';           // loading|warning|select|playing|completed|scoreboard
 let overlay=null;             // null|help|leave
 /* v27 instrumentos (aprovado 2026-12-23): NORMAL padrao + GUITARRA/
@@ -1084,18 +1087,32 @@ function drawPlaying(){
   const songFrac=(music.duration&&isFinite(music.duration))?Math.min(1,music.currentTime/music.duration):0;
   drawGameHud(songs[selSong]?songs[selSong].title:'',songFrac,score,maxScore,streak);
   drawLiquidBar(498,520,400,performance.now());
-  // v43 cauda do sustain (segurar): faixa da cabeca ate o fim da nota
+  // v44 sustain: rastro de cabecinhas de caveira seguindo a lane
+  // (pedido Rodrigo: mais bonito que linha reta; notas repetidas
+  //  desenhadas depois, por cima do rastro)
   for(const n of notes){
     if(!n.s||n.missed||n.susBroken)continue;
     const dtH=n.ti-now,dtT=n.ti+n.s-now;
     if(dtH>FALL_MS||dtT<-80)continue;
-    const pos=dt=>{const pp=1-dt/FALL_MS;return[LANES[n.l].sx+(LANES[n.l].tx-LANES[n.l].sx)*pp,START_Y+(TARGET_Y-START_Y)*pp];};
-    let[x1,y1]=pos(Math.max(dtH,0));const[x2,y2]=pos(dtT);
-    if(n.holding){x1=LANES[n.l].tx;y1=TARGET_Y;}
-    ctx.save();ctx.lineCap='round';
-    ctx.strokeStyle=n.holding?'rgba(93,255,138,0.95)':'rgba(255,255,255,0.55)';
-    ctx.lineWidth=n.holding?22:15;ctx.shadowColor=n.holding?'rgba(60,255,120,0.9)':'rgba(255,255,255,0.35)';ctx.shadowBlur=n.holding?18:6;
-    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,Math.min(y2,TARGET_Y));ctx.stroke();ctx.restore();
+    const im=imgs['skull'+n.l];
+    const step=105; /* ms entre cabecinhas */
+    for(let tt=Math.max(n.ti,now-step);tt<=n.ti+n.s;tt+=step){
+      const dt=tt-now;if(dt>FALL_MS)continue;
+      const p=1-dt/FALL_MS;
+      if(p<0||p>1.06)continue;
+      const frac=(tt-n.ti)/n.s;               // 0 cabeca -> 1 fim
+      const x=LANES[n.l].sx+(LANES[n.l].tx-LANES[n.l].sx)*p
+              +Math.sin(frac*9+n.l*1.7)*5*p; /* leve balanco do rastro */
+      const y=START_Y+(TARGET_Y-START_Y)*p;
+      const size=(84+66*p)*0.46*(1-frac*0.35);
+      const alpha=(n.holding?0.95:0.72)*(1-frac*0.45);
+      ctx.save();ctx.globalAlpha=Math.max(0.18,alpha);
+      if(n.holding){ctx.shadowColor='rgba(60,255,120,0.95)';ctx.shadowBlur=16;}
+      if(im&&im.complete&&im.naturalWidth)ctx.drawImage(im,x-size/2,y-size/2,size,size);
+      else{ctx.fillStyle=['#7CFC00','#00e5ff','#ffea00','#ff4081'][n.l];
+        ctx.beginPath();ctx.arc(x,y,size*0.32,0,7);ctx.fill();}
+      ctx.restore();
+    }
   }
   // notes
   for(const n of notes){
