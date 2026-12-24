@@ -215,7 +215,7 @@ function activateScream(){
   return true;
 }
 function duckMusic(seconds){
-  if(view!=='playing'||music.paused)return;
+  if(view!=='playing'||music.paused||countdownActive())return; // nunca desmuta na contagem
   const full=Math.min(1,Math.max(0,settings.musicVol));
   music.volume=full*0.5;
   clearTimeout(duckTimer);
@@ -499,7 +499,7 @@ function cancelCountdown(){countdownStartAt=0;countdownEndAt=0;countdownPausedAt
 function failStart(err,kind){
   lastAudioError=(kind||'music')+': '+((err&&err.message)||(err&&err.name)||err||'erro');
   cancelCountdown();
-  try{music.pause();}catch(e){}
+  try{music.pause();music.muted=false;}catch(e){}
   starting=false;view='select';overlay=kind==='chart'?'chart':'audio';
 }
 function startGame(){
@@ -523,7 +523,7 @@ function startGame(){
   /* v28: play() sincrono no toque (caminho v4, iOS) mas MUDO e pausado
      em seguida — so desbloqueia o elemento. A musica de verdade comeca
      do zero no fim da contagem (beginMusicAfterCountdown). */
-  music.volume=0;
+  music.volume=0;music.muted=true; // desbloqueio inaudivel: nada vaza antes da contagem
   countdownStartAt=performance.now();countdownEndAt=countdownStartAt+COUNTDOWN_MS;countdownPausedAt=0;
   const p=music.play();
   if(p&&p.then)p.then(()=>{if(countdownActive()){try{music.pause();music.currentTime=0;}catch(e){}}})
@@ -552,7 +552,7 @@ function musicFallback(song,err){
   if(blobCache[song.id]&&music.src.startsWith('blob:'))delete blobCache[song.id];
   music.src=cands[musicAttempt];
   try{music.currentTime=0;}catch(e){}
-  if(countdownActive())music.volume=0;
+  if(countdownActive()){music.volume=0;music.muted=true;}
   const p=music.play();
   if(p&&p.then)p.then(()=>{if(countdownActive()){try{music.pause();music.currentTime=0;}catch(e){}}})
     .catch(e2=>{if(!musicFallback(song,e2))failStart(e2);});
@@ -616,7 +616,9 @@ function resumeGame(){
 function beginMusicAfterCountdown(){
   cancelCountdown();
   const song=songs[selSong];
-  try{music.currentTime=0;}catch(e){} // do zero, sempre
+  // do zero, mas sem seek se ja esta no inicio (seek em stream = travada)
+  try{if(music.currentTime>0.35)music.currentTime=0;}catch(e){}
+  music.muted=false;
   music.volume=Math.min(1,Math.max(0,settings.musicVol));
   playStartedAt=performance.now();
   const p=music.play();
@@ -688,6 +690,7 @@ function updatePlaying(){
     if(notes.length)beginMusicAfterCountdown();
     else countdownEndAt=performance.now()+250; // espera o chart confirmar
   }
+  if(countdownEndAt)return; // sem julgamento/miss antes da musica comecar
   /* v14: pula silencio literal do album (DIg It 310-401s, Top 10
      204-209s, medido RMS=0) p/ a reprise escondida, sem esperar. */
   if(chart&&chart.skip_ms&&!music.paused){
@@ -1028,7 +1031,7 @@ function drawGameHud(songTitle,frac,scoreV,maxV,st){
   drawStreakMeter(st);
 }
 function drawPlaying(){
-  const now=musicMs();
+  const now=countdownEndAt?-(countdownEndAt-(countdownPausedAt||performance.now())):musicMs();
   ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
   if(screamBlend>0.01){
     // halo verde forte atras da E.V.E. (sem feixes descendo)
@@ -1292,8 +1295,9 @@ function saveCareer(){localStorage.setItem('screamstar-career',JSON.stringify(ca
 function applySettings(s){
   s=s||settings;
   cv.style.filter='brightness('+s.gamma+')';
-  music.volume=Math.min(1,Math.max(0,s.musicVol));
-  previewAudio.volume=0.22*Math.min(1,Math.max(0,s.musicVol));
+  if(countdownActive()){music.volume=0;music.muted=true;}
+  else music.volume=Math.min(1,Math.max(0,s.musicVol));
+  previewAudio.volume=0; // v29 sem preview
   FALL_MS=Math.round(1000/(s.noteSpeed||1));
   if(ambienceGain&&ambienceName)ambienceGain.gain.value=ambienceLevel(ambienceName,s.musicVol);
 }
@@ -1348,41 +1352,33 @@ function preloadSongBlob(song){
    O blob da faixa escolhida pre-carrega em seguida para o START do jogo
    tambem tocar sincrono dentro do gesto (caminho de audio v4). */
 function startPreview(){
+  /* v29 (decisao dele): SEM preview de musica na selecao — so o nome da
+     musica e os sons de UI. A musica so comeca no gameplay, depois do
+     3-2-1 let's go, uma unica vez, sem emendar com a selecao.
+     Aqui so pre-carrega em silencio (chart + blob) p/ o START nao travar. */
   const song=songs[selSong];if(!song)return;
   unlockAudio();
-  if(previewFor!==song.id){
-    previewFor=song.id;
-    previewAudio.src=songPath(song);
-    // Preview do inicio da faixa: seek em MP3 hospedado pode travar
-    // (sem Range no servidor/tunel) e deixar a jukebox muda.
-    previewStartAt=0;
-  }
-  previewAudio.volume=0.22*Math.min(1,Math.max(0,settings.musicVol));
-  const p=previewAudio.play();
-  if(p&&p.catch)p.catch(err=>{
-    lastAudioError='preview: '+((err&&err.name)||err);
-    previewFallback(song);
-  });
+  try{previewAudio.pause();previewAudio.removeAttribute('src');}catch(e){}
+  previewFor=null;
   prefetchChart();
   if(blobTimer)clearTimeout(blobTimer);
-  blobTimer=setTimeout(()=>preloadSongBlob(song),1200);
+  blobTimer=setTimeout(()=>preloadSongBlob(song),300);
 }
 previewAudio.addEventListener('timeupdate',()=>{
-  if(view==='jukebox'&&previewAudio.currentTime>previewStartAt+30){
+  if(false&&view==='jukebox'&&previewAudio.currentTime>previewStartAt+30){
     try{previewAudio.currentTime=previewStartAt;}catch(e){}
   }
 });
 let previewAttempt={};
 function previewFallback(song){
+  return; // v29: sem preview, nunca toca na selecao
   if(!song||view!=='jukebox')return;
   const cands=songCandidates(song);
   const cur=previewAttempt[song.id]||0;
   if(cur+1>=cands.length)return;
   previewAttempt[song.id]=cur+1;
   previewAudio.src=cands[cur+1];
-  const p=previewAudio.play();
-  if(p&&p.catch)p.catch(err=>{lastAudioError='preview: '+((err&&err.name)||err);previewFallback(song);});
-  else resolvedMusicPath[song.id]=cands[cur+1];
+  resolvedMusicPath[song.id]=cands[cur+1];
 }
 previewAudio.addEventListener('error',()=>{
   const song=songs[selSong];
@@ -1391,7 +1387,7 @@ previewAudio.addEventListener('error',()=>{
 function stopPreview(){try{previewAudio.pause();previewAudio.currentTime=0;}catch(e){}
   previewFor=null;if(blobTimer){clearTimeout(blobTimer);blobTimer=null;}}
 function goTitle(){stopPreview();setView('title');}
-function goMenu(){stopPreview();cancelCountdown();try{music.pause();}catch(e){}starting=false;setView('menu');}
+function goMenu(){stopPreview();cancelCountdown();try{music.pause();music.muted=false;}catch(e){}starting=false;setView('menu');}
 function goCharacter(m){
   mode=m||mode;stopPreview();
   if(mode==='career')selSong=Math.min(career.next,songs.length-1);
@@ -2492,7 +2488,7 @@ window.__scream={get view(){return view},get score(){return score},get maxScore(
   get notesList(){return notes.map(n=>({ti:n.ti,l:n.l,hit:n.hit,missed:n.missed}))},
   get character(){return confirmedChar},get selChar(){return selChar},
   get mode(){return mode},get career(){return career},get settings(){return settings},
-  get countdown(){return countdownActive()},get countdownInfo(){return [Math.round(countdownStartAt),Math.round(countdownEndAt),Math.round(performance.now())]},get previewPaused(){return previewAudio.paused},get previewSrc(){return previewAudio.src},
+  get countdown(){return countdownActive()},get countdownInfo(){return [Math.round(countdownStartAt),Math.round(countdownEndAt),Math.round(performance.now())]},get previewPaused(){return previewAudio.paused},get musicMuted(){return music.muted},get musicVolume(){return music.volume},get previewSrc(){return previewAudio.src},
   get previewTime(){return previewAudio.currentTime},get uiCounts(){return Object.assign({},uiCounts)},get ambience(){return ambienceName},
   goto:v=>setView(v),goJukebox,loadChartFor:(i,k)=>{if(k)selInstrument=k;return loadChart(songs[i]);},setChar:i=>{selChar=i;},confirmCharacter,goMenu,goCharacter,jukeboxMove};
 </script>
