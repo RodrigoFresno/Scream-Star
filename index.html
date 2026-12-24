@@ -145,7 +145,7 @@ const imgs={};let imgsLoaded=0;const imgsTotal=Object.keys(IMG_SRC).length;
 for(const k in IMG_SRC){const im=new Image();im.onload=()=>imgsLoaded++;im.onerror=()=>imgsLoaded++;im.src=A(IMG_SRC[k]);imgs[k]=im;}
 
 /* ---------- state ---------- */
-const GAME_VERSION='v48'; /* mostrado no loading junto da % (pedido Rodrigo) */
+const GAME_VERSION='v49'; /* mostrado no loading junto da % (pedido Rodrigo) */
 let view='loading';           // loading|warning|select|playing|completed|scoreboard
 let overlay=null;             // null|help|leave
 /* v27 instrumentos (aprovado 2026-12-23): NORMAL padrao + GUITARRA/
@@ -1088,7 +1088,7 @@ function drawPlaying(){
     const dtH=n.ti-now,dtT=n.ti+n.s-now;
     if(dtH>FALL_MS||dtT<-80)continue;
     const ghost=ghostSkulls[n.l];
-    const step=55; /* borrao continuo, sem formatinho repetido por dentro */
+    const step=28; /* v49 borrao continuo translucido, sem caveiras na sequencia */
     for(let tt=Math.max(n.ti,now-step);tt<=n.ti+n.s;tt+=step){
       const dt=tt-now;if(dt>FALL_MS)continue;
       const p=1-dt/FALL_MS;
@@ -1097,25 +1097,13 @@ function drawPlaying(){
       const x=LANES[n.l].sx+(LANES[n.l].tx-LANES[n.l].sx)*p; /* reto, sem balanco */
       const y=START_Y+(TARGET_Y-START_Y)*p;
       const size=84+66*p;
-      const w=size*1.6,h=size*1.08; /* borraozão LATERAL, mais aceso */
-      const alpha=(n.holding?0.98:0.9)*(1-frac*0.3); /* claro ate o fim */
+      const w=size*(1.18-frac*0.30),h=size*1.05; /* formato cabecinha, afina pro fim */
+      /* v49 Rodrigo: comeca BEM forte na cabeca e vai ficando fraquinho
+         ate acabar (sem linha branca); fatias sobrepostas acumulam */
+      const alpha=(n.holding?0.42:0.36)*Math.pow(1-frac,2.35)+0.008;
       ctx.save();ctx.globalAlpha=alpha;ctx.imageSmoothingEnabled=true;
       if(ghost)ctx.drawImage(ghost,x-w/2,y-h/2,w,h);
       ctx.restore();
-    }
-    /* fim marcado: tampa acesa bem visivel onde acaba de segurar */
-    if(dtT<=FALL_MS&&dtT>=-80&&ghost){
-      const p=1-dtT/FALL_MS;
-      if(p>=0&&p<=1.06){
-        const x=LANES[n.l].sx+(LANES[n.l].tx-LANES[n.l].sx)*p;
-        const y=START_Y+(TARGET_Y-START_Y)*p;
-        const size=84+66*p,w=size*1.85,h=size*1.2;
-        ctx.save();ctx.globalAlpha=1;ctx.imageSmoothingEnabled=true;
-        ctx.drawImage(ghost,x-w/2,y-h/2,w,h);
-        ctx.globalAlpha=0.9;ctx.fillStyle='#fff';
-        ctx.fillRect(x-w*0.32,y-3,w*0.64,6); /* linha branca do fim */
-        ctx.restore();
-      }
     }
   }
   // notes
