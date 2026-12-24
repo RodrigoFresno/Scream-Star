@@ -153,6 +153,7 @@ let nbGood=0,nbPerfect=0,overallScore=0,lastScore=0,newRecord=false;
 let missRun=0,judged=0,voiceFlags={},bestScoreAtStart=0;
 let feedbacks=[],circles=[],shakeUntil=0,eveAlpha=0,eveFadeDir=0;
 let playStartedAt=0,endedHandled=false,musicBegun=false,musicBeginAt=0,lastResumeTry=0,randomSentence=[];
+let musicClockOffsetMs=0,musicPlayCalledAt=0,volumeRampTimer=null,duckingUntil=0;
 const music=new Audio();music.preload='none'; // lazy: a faixa só baixa ao iniciar a música escolhida
 const sfxPool={};
 let actx=null;const sfxBuf={};let lastSfx=null,lastAudioError=null;
@@ -217,9 +218,9 @@ function activateScream(){
 function duckMusic(seconds){
   if(view!=='playing'||music.paused||countdownActive())return; // nunca desmuta na contagem
   const full=Math.min(1,Math.max(0,settings.musicVol));
-  music.volume=full*0.5;
+  music.volume=full*0.5;duckingUntil=performance.now()+Math.max(300,seconds*1000);
   clearTimeout(duckTimer);
-  duckTimer=setTimeout(()=>{music.volume=Math.min(1,Math.max(0,settings.musicVol));},
+  duckTimer=setTimeout(()=>{duckingUntil=0;if(musicBegun&&!countdownActive()){music.muted=false;music.volume=Math.min(1,Math.max(0,settings.musicVol));}},
     Math.max(300,seconds*1000));
 }
 /* v15: E.V.E. fala de verdade. Diagnostico: no original (e na v14) as
@@ -516,16 +517,23 @@ function startGame(){
   // fora do gesto -> NotAllowedError engolido -> jogo mudo e congelado.
   stopPreview();setAmbience(null); // preview para E zera: nada da selecao vaza pro jogo
   music.preload='auto';
-  music.src=blobCache[song.id]||songPath(song);
-  try{music.currentTime=0;}catch(e){}
+  music.src=blobCache[song.id]||songPath(song); // src novo comeca do zero, sem seek
   view='playing';overlay=null;document.body.style.background='#000';playStartedAt=performance.now();
   musicAttempt=music.src.startsWith('blob:')?-1:0;
   /* v28: play() sincrono no toque (caminho v4, iOS) mas MUDO e pausado
      em seguida — so desbloqueia o elemento. A musica de verdade comeca
      do zero no fim da contagem (beginMusicAfterCountdown). */
-  music.volume=0;music.muted=true; // desbloqueio inaudivel: nada vaza antes da contagem
+  /* v32: caminho provado (v4/v24) — play() sincrono AUDIVEL no toque,
+     volume baixo durante a contagem e sobe no GO. Sem muted, sem pause,
+     sem seek: muted nunca desmutava no iPhone dele (v31 sem musica) e
+     pause/seek gerava 'ended' espurio (v29). O relogio do chart e
+     deslocado pela contagem (musicClockOffsetMs), entao a nota t=0
+     cruza o alvo no GO sem precisar voltar a musica. */
+  music.muted=false;musicClockOffsetMs=COUNTDOWN_MS;
+  music.volume=Math.min(1,Math.max(0,settings.musicVol))*0.12;
   countdownStartAt=performance.now();countdownEndAt=countdownStartAt+COUNTDOWN_MS;countdownPausedAt=0;
-  const p=music.play(); // toca MUDO a contagem inteira; pause/seek aqui gerava 'ended' espurio no iOS
+  musicPlayCalledAt=performance.now();
+  const p=music.play();
   if(p&&p.catch)p.catch(err=>{if(!musicFallback(song,err))failStart(err);});
   else if(p&&p.catch)p.catch(err=>{if(!musicFallback(song,err))failStart(err);});
   playVoice('123-go',{force:true}); // a E.V.E. conta sozinha, sem musica por baixo
@@ -543,22 +551,21 @@ function startGame(){
 }
 function musicFallback(song,err){
   // tenta o outro layout de caminho antes de mostrar o overlay
-  if(view!=='playing'||music.currentTime>0)return false;
+  if(view!=='playing'||musicBegun)return false;
   const cands=songCandidates(song);
   if(musicAttempt+1>=cands.length)return false;
   musicAttempt++;
   lastAudioError='music: '+((err&&err.name)||err)+' em '+cands[musicAttempt-1]+' -> tentando '+cands[musicAttempt];
   if(blobCache[song.id]&&music.src.startsWith('blob:'))delete blobCache[song.id];
   music.src=cands[musicAttempt];
-  try{music.currentTime=0;}catch(e){}
-  if(countdownActive()){music.volume=0;music.muted=true;}
+  if(countdownActive()){music.muted=false;music.volume=Math.min(1,Math.max(0,settings.musicVol))*0.12;}
   const p=music.play();
   if(p&&p.catch)p.catch(e2=>{if(!musicFallback(song,e2))failStart(e2);});
   else if(p&&p.catch)p.catch(e2=>{if(!musicFallback(song,e2))failStart(e2);});
   return true;
 }
 music.addEventListener('error',()=>{
-  if(view==='playing'&&music.currentTime===0){
+  if(view==='playing'&&!musicBegun){
     const song=songs[selSong];
     const err=new Error('media error '+(music.error?music.error.code:'?'));
     if(!song||!musicFallback(song,err))failStart(err);
@@ -626,21 +633,28 @@ function resumeGame(){
 function beginMusicAfterCountdown(){
   cancelCountdown();
   const song=songs[selSong];
-  // do zero, mas sem seek se ja esta no inicio (seek em stream = travada)
-  try{music.currentTime=0;}catch(e){}
+  // v32: sem seek/pause/muted. A musica ja vem tocando desde o toque;
+  // o offset real (toque->GO) vira o zero do chart.
+  musicClockOffsetMs=Math.max(0,performance.now()-musicPlayCalledAt);
   musicBegun=true;endedHandled=false;musicBeginAt=performance.now();
   music.muted=false;
-  music.volume=Math.min(1,Math.max(0,settings.musicVol));
+  const full=Math.min(1,Math.max(0,settings.musicVol));
+  music.volume=full*0.35;
+  clearInterval(volumeRampTimer);
+  let step=0;
+  volumeRampTimer=setInterval(()=>{step++;music.muted=false;
+    music.volume=full*Math.min(1,0.35+step*0.13);
+    if(step>=5){clearInterval(volumeRampTimer);volumeRampTimer=null;music.volume=full;}},120);
   playStartedAt=performance.now();
-  const p=music.play();
-  if(p&&p.catch)p.catch(err=>{if(!song||!musicFallback(song,err))failStart(err);});
+  if(music.paused){const p=music.play();
+    if(p&&p.catch)p.catch(err=>{if(!song||!musicFallback(song,err))failStart(err);});}
 }
 
 /* ---------- gameplay ---------- */
 /* v14 calibracao: audioOffset>0 compensa latencia de saida (Bluetooth/
    priming) — nota cruza o alvo quando o ataque e OUVIDO, e o julgamento
    usa o mesmo relogio. Padrao 0 = comportamento v13. */
-function musicMs(){return music.currentTime*1000-(settings.audioOffset||0);}
+function musicMs(){return music.currentTime*1000-musicClockOffsetMs-(settings.audioOffset||0);}
 function streakAdd(){
   streak++;missRun=0;
   if(streak===25)streakLevel=2;else if(streak===50)streakLevel=3;else if(streak===100)streakLevel=5;
@@ -705,8 +719,8 @@ function updatePlaying(){
   /* v14: pula silencio literal do album (DIg It 310-401s, Top 10
      204-209s, medido RMS=0) p/ a reprise escondida, sem esperar. */
   if(chart&&chart.skip_ms&&!music.paused){
-    const raw=music.currentTime*1000;
-    for(const r of chart.skip_ms)if(raw>=r[0]&&raw<r[1]){music.currentTime=r[1]/1000;break;}
+    const raw=music.currentTime*1000-musicClockOffsetMs;
+    for(const r of chart.skip_ms)if(raw>=r[0]&&raw<r[1]){music.currentTime=(r[1]+musicClockOffsetMs)/1000;break;}
   }
   const now=musicMs();
   if(screamActive&&now>=screamUntilMs){screamActive=false;screamUnits=0;surfImpulse(0,5);}
@@ -716,6 +730,12 @@ function updatePlaying(){
   }
   if(musicBegun&&music.paused&&!overlay&&music.duration&&isFinite(music.duration)&&music.currentTime<music.duration-3&&performance.now()-lastResumeTry>1000){
     lastResumeTry=performance.now();const rp=music.play();if(rp&&rp.catch)rp.catch(()=>{});}
+  // v32 watchdog de volume: nunca ficar mudo depois do GO
+  if(musicBegun&&!overlay&&performance.now()>duckingUntil&&!volumeRampTimer){
+    const full=Math.min(1,Math.max(0,settings.musicVol));
+    if(music.muted)music.muted=false;
+    if(Math.abs(music.volume-full)>0.01)music.volume=full;
+  }
   if(!endedHandled&&musicBegun&&music.duration&&isFinite(music.duration)&&music.currentTime>=music.duration-0.08){
     endedHandled=true;setTimeout(levelOver,500);}
   for(const n of notes){
@@ -1308,7 +1328,7 @@ function saveCareer(){localStorage.setItem('screamstar-career',JSON.stringify(ca
 function applySettings(s){
   s=s||settings;
   cv.style.filter='brightness('+s.gamma+')';
-  if(countdownActive()){music.volume=0;music.muted=true;}
+  if(countdownActive()){music.muted=false;music.volume=Math.min(1,Math.max(0,s.musicVol))*0.12;}
   else music.volume=Math.min(1,Math.max(0,s.musicVol));
   previewAudio.volume=0; // v29 sem preview
   FALL_MS=Math.round(1000/(s.noteSpeed||1));
@@ -1400,7 +1420,7 @@ previewAudio.addEventListener('error',()=>{
 function stopPreview(){try{previewAudio.pause();previewAudio.currentTime=0;}catch(e){}
   previewFor=null;if(blobTimer){clearTimeout(blobTimer);blobTimer=null;}}
 function goTitle(){stopPreview();setView('title');}
-function goMenu(){stopPreview();cancelCountdown();try{music.pause();music.muted=false;}catch(e){}starting=false;setView('menu');}
+function goMenu(){stopPreview();cancelCountdown();musicClockOffsetMs=0;clearInterval(volumeRampTimer);volumeRampTimer=null;try{music.pause();music.muted=false;music.volume=Math.min(1,Math.max(0,settings.musicVol));}catch(e){}starting=false;setView('menu');}
 function goCharacter(m){
   mode=m||mode;stopPreview();
   if(mode==='career')selSong=Math.min(career.next,songs.length-1);
