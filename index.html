@@ -135,7 +135,7 @@ const imgs={};let imgsLoaded=0;const imgsTotal=Object.keys(IMG_SRC).length;
 for(const k in IMG_SRC){const im=new Image();im.onload=()=>imgsLoaded++;im.onerror=()=>imgsLoaded++;im.src=A(IMG_SRC[k]);imgs[k]=im;}
 
 /* ---------- state ---------- */
-const GAME_VERSION='v42'; /* mostrado no loading junto da % (pedido Rodrigo) */
+const GAME_VERSION='v43'; /* mostrado no loading junto da % (pedido Rodrigo) */
 let view='loading';           // loading|warning|select|playing|completed|scoreboard
 let overlay=null;             // null|help|leave
 /* v27 instrumentos (aprovado 2026-12-23): NORMAL padrao + GUITARRA/
@@ -143,7 +143,7 @@ let overlay=null;             // null|help|leave
 const INSTRUMENTS=[['normal','NORMAL'],['guitarra','GUITARRA'],['baixo','BAIXO'],['bateria','BATERIA']];
 let selInstrument=INSTRUMENTS.some(([k])=>k===localStorage.getItem('screamstar-instrument'))
   ?localStorage.getItem('screamstar-instrument'):'normal';
-const INSTRUMENT_COUNTS={"guitarra":{"ost-dreamseeker":[14,22,32,42],"youtopia":[278,455,837,1024],"kool-aid":[364,519,787,947],"top-10-statues-that-cried-blood":[395,600,1019,1385],"limousine":[437,583,885,1033],"darkside":[230,374,558,643],"a-bullet-w-my-name-on":[356,615,976,1171],"ost-spiritual":[116,171,252,266],"n-a":[280,357,448,605],"lost":[346,547,907,1147],"strangers":[452,658,925,1024],"r-i-p-duskcore-remix":[259,408,662,956],"amen":[220,419,639,817],"ost-puss-e":[344,528,756,971],"die4u":[327,505,673,800],"dig-it":[324,487,701,853],"mantra":[423,584,768,949]},"baixo":{"ost-dreamseeker":[10,16,24,32],"youtopia":[272,529,875,940],"kool-aid":[293,397,602,687],"top-10-statues-that-cried-blood":[292,421,618,789],"limousine":[326,506,726,788],"darkside":[203,369,703,720],"a-bullet-w-my-name-on":[207,378,569,774],"ost-spiritual":[150,175,184,196],"n-a":[224,281,351,417],"lost":[250,447,783,934],"strangers":[282,437,612,695],"r-i-p-duskcore-remix":[219,321,491,655],"amen":[224,385,562,742],"ost-puss-e":[204,247,299,382],"die4u":[322,391,575,694],"dig-it":[295,476,614,739]},"bateria":{"a-bullet-w-my-name-on":[263,541,868,975],"amen":[231,292,638,972],"darkside":[204,411,646,718],"die4u":[375,449,655,820],"dig-it":[290,330,514,839],"kool-aid":[428,487,720,808],"limousine":[429,504,703,850],"lost":[294,627,967,1158],"n-a":[332,387,482,582],"ost-dreamseeker":[12,17,29,38],"ost-puss-e":[169,293,351,567],"ost-spiritual":[181,273,375,464],"r-i-p-duskcore-remix":[234,496,741,973],"strangers":[231,484,826,957],"top-10-statues-that-cried-blood":[241,504,805,1022],"youtopia":[276,572,856,988],"mantra":[347,642,997,1248]}};
+const INSTRUMENT_COUNTS={"guitarra":{"ost-dreamseeker":[14,22,32,42],"youtopia":[278,455,837,1024],"kool-aid":[364,519,787,947],"top-10-statues-that-cried-blood":[395,600,1019,1385],"limousine":[437,583,885,1033],"darkside":[230,374,558,643],"a-bullet-w-my-name-on":[356,615,976,1171],"ost-spiritual":[116,171,252,266],"n-a":[280,357,448,605],"lost":[346,547,907,1147],"strangers":[452,658,925,1024],"r-i-p-duskcore-remix":[259,408,662,956],"amen":[220,419,639,817],"ost-puss-e":[344,528,756,971],"die4u":[327,505,673,800],"dig-it":[324,487,701,853],"mantra":[442,584,967,1144]},"baixo":{"ost-dreamseeker":[10,16,24,32],"youtopia":[272,529,875,940],"kool-aid":[293,397,602,687],"top-10-statues-that-cried-blood":[292,421,618,789],"limousine":[326,506,726,788],"darkside":[203,369,703,720],"a-bullet-w-my-name-on":[207,378,569,774],"ost-spiritual":[150,175,184,196],"n-a":[224,281,351,417],"lost":[250,447,783,934],"strangers":[282,437,612,695],"r-i-p-duskcore-remix":[219,321,491,655],"amen":[224,385,562,742],"ost-puss-e":[204,247,299,382],"die4u":[322,391,575,694],"dig-it":[295,476,614,739]},"bateria":{"a-bullet-w-my-name-on":[263,541,868,975],"amen":[231,292,638,972],"darkside":[204,411,646,718],"die4u":[375,449,655,820],"dig-it":[290,330,514,839],"kool-aid":[428,487,720,808],"limousine":[429,504,703,850],"lost":[294,627,967,1158],"n-a":[332,387,482,582],"ost-dreamseeker":[12,17,29,38],"ost-puss-e":[169,293,351,567],"ost-spiritual":[181,273,375,464],"r-i-p-duskcore-remix":[234,496,741,973],"strangers":[231,484,826,957],"top-10-statues-that-cried-blood":[241,504,805,1022],"youtopia":[276,572,856,988],"mantra":[347,642,997,1248]}};
 function songCount(song){
   if(!song)return null;
   if(selInstrument!=='normal'){
@@ -155,6 +155,7 @@ function songCount(song){
 let songs=[],selSong=0,selDiff=Math.min(3,Math.max(0,parseInt(localStorage.getItem('screamstar-diff')||'1',10)||0));
 let listScroll=0;
 let chart=null,notes=[],score=0,maxScore=0,streak=0,streakLevel=1;
+const heldPointers=new Map(),heldLanes=new Set(); /* v43 multitoque+sustain */
 let nbGood=0,nbPerfect=0,overallScore=0,lastScore=0,newRecord=false;
 let missRun=0,judged=0,voiceFlags={},bestScoreAtStart=0;
 let feedbacks=[],circles=[],shakeUntil=0,eveAlpha=0,eveFadeDir=0;
@@ -395,7 +396,8 @@ function realMaxScore(list){
       const arr=[...states.entries()].sort((a,b)=>b[1]-a[1]).slice(0,2000);
       states=new Map(arr);}
   }
-  return Math.max(...states.values());
+  let sus=0;for(const nn of list)if(nn.s)sus+=Math.floor(nn.s/100)*5; /* ticks de sustain no mult max */
+  return Math.max(...states.values())+sus;
 }
 function fmtDur(ms){const s=Math.round(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0');}
 function drawImg(name,x,y,w,h,alpha){const im=imgs[name];if(!im||!im.complete||!im.naturalWidth)return;
@@ -488,7 +490,7 @@ function prefetchChart(){const s=songs[selSong];if(s)loadChart(s).catch(()=>{del
 function chartNotes(data,diff){
   const key=['connection','purpose','empathy','creativity'][diff];
   const list=(data.difficulties&&data.difficulties[key]&&data.difficulties[key].notes)||(data.charts&&data.charts[key])||data[key]||data.notes||[];
-  return list.map(n=>({ti:n.ti,l:n.l||0,hit:false,missed:false})).sort((a,b)=>a.ti-b.ti);
+  return list.map(n=>({ti:n.ti,l:n.l||0,s:n.s||0,hit:false,missed:false,holding:false,susDone:false,susBroken:false,susTick:0})).sort((a,b)=>a.ti-b.ti||a.l-b.l);
 }
 
 /* ---------- flow ---------- */
@@ -520,7 +522,7 @@ function startGame(){
   score=0;streak=0;streakLevel=1;nbGood=0;nbPerfect=0;missRun=0;judged=0;voiceFlags={};
   {const prev=JSON.parse(localStorage.getItem('screamstar-scores')||'[]');
    bestScoreAtStart=prev.length?Math.max(...prev.map(e=>e.score)):0;}
-  notes=[];maxScore=0;resetScream();
+  notes=[];maxScore=0;resetScream();heldPointers.clear();heldLanes.clear();
   feedbacks=[];circles=[];eveAlpha=0;eveFadeDir=1;endedHandled=false;musicBegun=false;
   randomSentence=['cleared-eager-to-continue','cleared-shall-we-proceed','cleared-up-for-another','cleared-ready-for-more'];
   // CRITICO iOS: src + play() sincronos dentro do toque, ANTES de qualquer
@@ -683,7 +685,7 @@ function tapLane(lane){
   let best=null,bestDt=1e9;
   for(const n of notes){if(n.l!==lane||n.hit||n.missed)continue;const dt=Math.abs(now-n.ti);if(dt<bestDt){bestDt=dt;best=n;}if(n.ti>now+HIT_MS)break;}
   if(best&&bestDt<=HIT_MS){
-    best.hit=true;streakAdd();
+    best.hit=true;if(best.s>=180){best.holding=true;best.susTick=now;}streakAdd();
     let base,kind=null;
     if(bestDt<=PERFECT_MS){base=3;kind='perfect';}
     else if(bestDt<=GOOD_MS){base=2;kind='good';}
@@ -721,6 +723,13 @@ function updatePlaying(){
     music.muted=false;music.volume=Math.min(1,settings.musicVol);}
   if(musicBegun&&music.paused&&!overlay&&!endedHandled&&performance.now()-lastResumeTry>1000){
     lastResumeTry=performance.now();const rp=music.play();if(rp&&rp.catch)rp.catch(()=>{});}
+  for(const n of notes){ /* v43 sustain: pontua segurando, soltar quebra */
+    if(!n.holding||n.susDone)continue;
+    if(now>=n.ti+n.s){n.holding=false;n.susDone=true;score+=2*streakLevel*(screamActive?2:1);}
+    else if(!heldLanes.has(n.l)&&now>n.ti+120){n.holding=false;n.susBroken=true;
+      if(!screamActive){const lost=streak;streakReset();onMiss(lost);}feedback('missed',n.l);}
+    else{while(now-n.susTick>=100){n.susTick+=100;score+=1*streakLevel*(screamActive?2:1);}}
+  }
   for(const n of notes){
     if(n.hit||n.missed)continue;
     if(now-n.ti>MISS_MS){n.missed=true;feedback('missed',n.l);screamMiss();if(!screamActive){const lost=streak;streakReset();onMiss(lost);}}
@@ -1075,6 +1084,19 @@ function drawPlaying(){
   const songFrac=(music.duration&&isFinite(music.duration))?Math.min(1,music.currentTime/music.duration):0;
   drawGameHud(songs[selSong]?songs[selSong].title:'',songFrac,score,maxScore,streak);
   drawLiquidBar(498,520,400,performance.now());
+  // v43 cauda do sustain (segurar): faixa da cabeca ate o fim da nota
+  for(const n of notes){
+    if(!n.s||n.missed||n.susBroken)continue;
+    const dtH=n.ti-now,dtT=n.ti+n.s-now;
+    if(dtH>FALL_MS||dtT<-80)continue;
+    const pos=dt=>{const pp=1-dt/FALL_MS;return[LANES[n.l].sx+(LANES[n.l].tx-LANES[n.l].sx)*pp,START_Y+(TARGET_Y-START_Y)*pp];};
+    let[x1,y1]=pos(Math.max(dtH,0));const[x2,y2]=pos(dtT);
+    if(n.holding){x1=LANES[n.l].tx;y1=TARGET_Y;}
+    ctx.save();ctx.lineCap='round';
+    ctx.strokeStyle=n.holding?'rgba(93,255,138,0.95)':'rgba(255,255,255,0.55)';
+    ctx.lineWidth=n.holding?22:15;ctx.shadowColor=n.holding?'rgba(60,255,120,0.9)':'rgba(255,255,255,0.35)';ctx.shadowBlur=n.holding?18:6;
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,Math.min(y2,TARGET_Y));ctx.stroke();ctx.restore();
+  }
   // notes
   for(const n of notes){
     if(n.hit)continue;
@@ -1112,7 +1134,8 @@ function drawPlaying(){
       ctx.arc(x+size*0.11,y-size*0.05,size*0.07,0,7);ctx.fill();ctx.restore();}
   }
   // targets
-  for(let i=0;i<4;i++){const tim=imgs['target'+selDiff];
+  for(let i=0;i<4;i++){if(heldLanes.has(i)){ctx.save();ctx.strokeStyle='rgba(93,255,138,0.95)';ctx.lineWidth=6;ctx.shadowColor='rgba(60,255,120,0.95)';ctx.shadowBlur=20;ctx.beginPath();ctx.arc(LANES[i].tx,TARGET_Y,74,0,7);ctx.stroke();ctx.restore();}
+    const tim=imgs['target'+selDiff];
     if(tim&&tim.complete&&tim.naturalWidth)drawImg('target'+selDiff,LANES[i].tx,TARGET_Y,162,162);
     else{ctx.save();ctx.strokeStyle=['#7CFC00','#00e5ff','#ffea00','#ff4081'][i];ctx.lineWidth=6;
       ctx.beginPath();ctx.arc(LANES[i].tx,TARGET_Y,58,0,7);ctx.stroke();ctx.restore();}}
@@ -2479,8 +2502,16 @@ function edgeSwipeBack(p){
 function toGame(e){const r=cv.getBoundingClientRect();
   return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H};}
 cv.addEventListener('pointerdown',e=>{
-  e.preventDefault();unlockAudio();
-  const p=toGame(e);dragStart={y:p.y,scroll:listScroll};dragMoved=false;jukeDragX=p.x;downView=view;
+  e.preventDefault();if(!actx||actx.state==='suspended')unlockAudio(); /* v43: nao chamar unlock a cada dedo (pausa no multitoque) */
+  const p=toGame(e);
+  if(view==='playing'&&!overlay&&heldPointers.size>0){
+    /* v43 multitoque real: dedo extra vai direto pra lane, sem mexer
+       no estado global do primeiro dedo (era a pausa/sobrescrita) */
+    let lane=-1,best=1e9;LANES.forEach((l,i)=>{const d=Math.hypot(p.x-l.tx,p.y-TARGET_Y);if(d<best){best=d;lane=i;}});
+    if(best<=110){heldPointers.set(e.pointerId,lane);heldLanes.add(lane);tapLane(lane);}
+    return;
+  }
+  dragStart={y:p.y,scroll:listScroll};dragMoved=false;jukeDragX=p.x;downView=view;
   downX=p.x;downY=p.y;downT=performance.now();
   if(p.x<28)return; // faixa da borda: espera o swipe, nao dispara toque
   for(let i=hitAreas.length-1;i>=0;i--){const a=hitAreas[i];
@@ -2496,7 +2527,7 @@ cv.addEventListener('pointerdown',e=>{
     // icons first
     for(let i=hitAreas.length-1;i>=0;i--){const a=hitAreas[i];
       if(p.x>=a.x&&p.x<=a.x+a.w&&p.y>=a.y&&p.y<=a.y+a.h){a.fn(p.x,p.y);return;}}
-    if(best<=110)tapLane(lane);
+    if(best<=110){heldPointers.set(e.pointerId,lane);heldLanes.add(lane);tapLane(lane);}
     return;
   }
   if(view==='select'&&p.y>320&&p.y<790)return; // wait for tap vs drag
@@ -2516,7 +2547,11 @@ cv.addEventListener('pointermove',e=>{
   if(dragMoved){const max=Math.max(0,songs.length*66-7*66);
     listScroll=Math.min(max,Math.max(0,dragStart.scroll+dy));}
 });
+function releasePointer(e){const lane=heldPointers.get(e.pointerId);if(lane!==undefined){heldPointers.delete(e.pointerId);
+  if(![...heldPointers.values()].includes(lane))heldLanes.delete(lane);}}
+cv.addEventListener('pointercancel',releasePointer);
 cv.addEventListener('pointerup',e=>{
+  releasePointer(e);
   if(activeSlider){activeSlider=null;dragStart=null;return;}
   if(edgeSwipeBack(toGame(e))){jukeDragX=null;dragStart=null;return;}
   if(view==='jukebox'&&downView==='jukebox'&&jukeDragX!==null){
@@ -2542,7 +2577,7 @@ const KEYMAP={a:0,q:0,'1':0,s:1,'2':1,k:2,'9':2,l:3,'0':3};
 window.addEventListener('keydown',e=>{
   if(e.key===' '&&view==='playing'){activateScream();return;}
   const lane=KEYMAP[e.key.toLowerCase()];
-  if(lane!==undefined&&!e.repeat){tapLane(lane);return;}
+  if(lane!==undefined&&!e.repeat){heldLanes.add(lane);tapLane(lane);return;}
   if(e.repeat)return;
   if(view==='coderain'){
     if(!rainAudioArmed){rainAudioArmed=true;rainHoldUntil=performance.now()+6000;unlockAudio();setAmbience('rain-loop');}
@@ -2559,6 +2594,7 @@ window.addEventListener('keydown',e=>{
   else if(view==='jukebox'&&e.key==='ArrowLeft')jukeboxMove(-1);
   else if(view==='jukebox'&&e.key==='Enter'){playUi('jukebox-start');startGame();}
 });
+window.addEventListener('keyup',e=>{const lane=KEYMAP[e.key.toLowerCase()];if(lane!==undefined)heldLanes.delete(lane);});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame();});
 window.addEventListener('blur',pauseGame);
 
@@ -2579,7 +2615,7 @@ window.__scream={get view(){return view},get score(){return score},get maxScore(
   activateScream,fillScream:()=>{screamUnits=SCREAM_FULL;screamReady=true;},
   tapLane,startGame,goSelect,setSel:(i,d)=>{selSong=i;if(d!==undefined)selDiff=d;},
   musicMs,realMaxScore,seek:s=>{music.currentTime=s;},
-  get notesList(){return notes.map(n=>({ti:n.ti,l:n.l,hit:n.hit,missed:n.missed}))},
+  get notesList(){return notes.map(n=>({ti:n.ti,l:n.l,s:n.s,hit:n.hit,missed:n.missed,holding:n.holding,susDone:n.susDone,susBroken:n.susBroken}))},get heldLanes(){return[...heldLanes]},
   get character(){return confirmedChar},get selChar(){return selChar},
   get mode(){return mode},get career(){return career},get settings(){return settings},
   get countdown(){return countdownActive()},get countdownInfo(){return [Math.round(countdownStartAt),Math.round(countdownEndAt),Math.round(performance.now())]},get previewPaused(){return previewAudio.paused},get previewSrc(){return previewAudio.src},
