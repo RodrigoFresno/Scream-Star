@@ -95,6 +95,11 @@ const IMG_SRC={
   diffSplash:'assets/intro/difficulty-splash.webp',
   albumCover:'assets/intro/album-cover.webp',
 };
+/* v40 capas: capa original inteira de cada extra (sem recorte);
+   Doomed = guarda-chuva branco/fundo preto limpo, igual Drown,
+   sem escrita/logo. As 16 do NeX GEn mantem a capa do album. */
+const EXTRA_COVERS=new Set(["diamonds-arent-forever", "crucify-me", "antivist", "seen-it-all-before", "drown", "mantra", "sugar-honey-ice-and-tea", "heavy-metal", "dear-diary", "kingslayer", "dont-look-down", "parasite-eve", "slave-to-the-rhythm", "prototype", "sad-but-true", "pray-for-plagues-2026", "black-and-blue-2026", "dragon-slaying-2026", "medusa-2026", "dehumanized-2026", "can-you-feel-my-heart", "doomed", "it-never-ends"]);
+for(const cid of EXTRA_COVERS)IMG_SRC['cover-'+cid]='assets/intro/covers-v40/'+cid+'.webp';
 for(const cid of ['killer-clown','death','skeleton','succubus','psycho','random']){
   IMG_SRC['port-'+cid+'-sel']='assets/intro/portraits/'+cid+'-selected-v22.webp';
   IMG_SRC['port-'+cid+'-unsel']='assets/intro/portraits/'+cid+'-unselected-v22.webp';
@@ -435,7 +440,10 @@ async function loadSongs(){
   }catch(e){songs=[];}
   // only list songs that actually play in this package
   if(window.__PLAYABLE__)songs=songs.filter(s=>window.__PLAYABLE__.includes(s.id));
-  const pref=songs.findIndex(s=>s.id==='youtopia');if(pref>=0)selSong=pref;
+  /* v40 ordem aleatoria (pedido dele): embaralha TODAS as musicas
+     a cada abertura do jogo; a jukebox comeca numa aleatoria. */
+  for(let i=songs.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[songs[i],songs[j]]=[songs[j],songs[i]];}
+  selSong=0;
 }
 const chartCache={};
 function chartKey(song){return (selInstrument==='normal'?'':selInstrument+'/')+song.id;}
@@ -582,7 +590,7 @@ function levelOver(){
   prev.sort((a,b)=>b.score-a.score);
   localStorage.setItem('screamstar-scores',JSON.stringify(prev.slice(0,20)));
   if(mode==='career'&&selSong===career.next){
-    if(!career.completed.includes(selSong))career.completed.push(selSong);
+    if(song&&!career.completed.includes(song.id))career.completed.push(song.id);
     career.next=Math.min(songs.length-1,career.next+1);
     saveCareer();
   }
@@ -937,11 +945,12 @@ function drawSelect(){
     ctx.strokeStyle=sel?'#a2ea9f':'rgba(255,255,255,0.38)';ctx.lineWidth=sel?3:1.5;
     ctx.save();if(sel){ctx.shadowColor='rgba(120,255,140,0.8)';ctx.shadowBlur=14;}
     ctx.beginPath();ctx.roundRect(34,y-26,472,54,10);ctx.fill();ctx.stroke();ctx.restore();
-    text(String(i+1).padStart(2,'0'),62,y,'20px handjet','#a2ea9f','left');
+    text(String(i+1).padStart(2,'0'),52,y,'18px handjet','#a2ea9f','left');
+    drawImg(EXTRA_COVERS.has(s.id)?'cover-'+s.id:'albumCover',92,y,46,46);
     let title=s.title;ctx.font='22px handjet';
-    while(ctx.measureText(title).width>285&&title.length>4)title=title.slice(0,-2);
+    while(ctx.measureText(title).width>248&&title.length>4)title=title.slice(0,-2);
     if(title!==s.title)title+='…';
-    text(title,96,y,'22px handjet','#fff','left');
+    text(title,124,y,'22px handjet','#fff','left');
     const cnt=songCount(s);
     text(fmtDur(s.durationMs||0)+(cnt?'  ·  '+cnt+' skulls':''),492,y,'19px handjet','#ccc','right');
   });
@@ -1315,6 +1324,9 @@ if(!localStorage.getItem('screamstar-audio-reset-v34')){
 let tempSettings=null,settingsTab=0;
 let career=loadJSON('screamstar-career',{next:0,completed:[]});
 if(!Array.isArray(career.completed))career.completed=[];
+/* v40: completed antigo era indice na ordem fixa; migra pra id */
+{const LEGACY_ORDER=['ost-dreamseeker','youtopia','kool-aid','top-10-statues-that-cried-blood','limousine','darkside','a-bullet-w-my-name-on','ost-spiritual','n-a','lost','strangers','r-i-p-duskcore-remix','amen','ost-puss-e','die4u','dig-it'];
+ career.completed=career.completed.map(c=>typeof c==='number'?(LEGACY_ORDER[c]||c):c);}
 let mode='quick',menuSel=0,selChar=0,confirmedChar=localStorage.getItem('screamstar-character')||'killer-clown';
 {const ci=CHARACTERS.findIndex(c=>c.id===confirmedChar);if(ci>=0&&ci<5)selChar=ci;}
 let viewT=performance.now(),charGlitchUntil=0,warningReturn='title';
@@ -2058,7 +2070,7 @@ function drawCharacter(){
 const JUKE_SCORE={'ost-dreamseeker':40.7,'dig-it':51.3,'amen':53.4,'limousine':53.8,
   'ost-spiritual':56.2,'top-10-statues-that-cried-blood':64.3,'youtopia':65.5,'lost':66.3,
   'darkside':66.7,'kool-aid':68.6,'a-bullet-w-my-name-on':70.6,'die4u':71.0,
-  'ost-puss-e':71.1,'n-a':71.2,'strangers':74.6,'r-i-p-duskcore-remix':77.1,'diamonds-arent-forever':76,'crucify-me':72,'antivist':74,'seen-it-all-before':58,'drown':60,'mantra':66,'sugar-honey-ice-and-tea':70,'heavy-metal':68,'dear-diary':78,'kingslayer':77,'dont-look-down':64,'parasite-eve':70,'slave-to-the-rhythm':62,'prototype':68,'sad-but-true':66,'pray-for-plagues-2026':80,'black-and-blue-2026':78,'dragon-slaying-2026':76,'medusa-2026':74,'dehumanized-2026':82,'can-you-feel-my-heart':62,'doomed':58};
+  'ost-puss-e':71.1,'n-a':71.2,'strangers':74.6,'r-i-p-duskcore-remix':77.1,'diamonds-arent-forever':76,'crucify-me':72,'antivist':74,'seen-it-all-before':58,'drown':60,'mantra':66,'sugar-honey-ice-and-tea':70,'heavy-metal':68,'dear-diary':78,'kingslayer':77,'dont-look-down':64,'parasite-eve':70,'slave-to-the-rhythm':62,'prototype':68,'sad-but-true':66,'pray-for-plagues-2026':80,'black-and-blue-2026':78,'dragon-slaying-2026':76,'medusa-2026':74,'dehumanized-2026':82,'can-you-feel-my-heart':62,'doomed':58,'it-never-ends':74};
 let jukeNeedle={theta:0,omega:0,last:0,songId:null,changeT:0};
 /* v27 seletor de instrumento (previa aprovada): fileira fina acima
    do START, pilula translucida so com contorno fino e veu verde
@@ -2184,7 +2196,7 @@ function drawJukebox(){
     const ig=ctx.createRadialGradient(JX,vy+84,10,JX,vy+84,175);
     ig.addColorStop(0,'hsla('+zoneHue+',100%,65%,0.42)');ig.addColorStop(1,'rgba(0,0,0,0)');
     ctx.fillStyle=ig;ctx.fillRect(vx,vy,vw,vh);
-    drawImg('albumCover',JX,vy+84,136,136);
+    drawImg(EXTRA_COVERS.has(song.id)?'cover-'+song.id:'albumCover',JX,vy+84,136,136);
     let title=song.title.replace(/\s*\(feat\..*$/,'');
     let tfs=31;ctx.font=tfs+'px handjet';
     while(ctx.measureText(title).width>214&&tfs>17){tfs-=1;ctx.font=tfs+'px handjet';}
@@ -2218,7 +2230,7 @@ function drawJukebox(){
   drawInstrumentSelector();
   if(song){
     const cnt=songCount(song);
-    const done=career.completed.includes(selSong)?' · ✓':'';
+    const done=career.completed.includes(song.id)?' · ✓':'';
     text((selSong+1)+' / '+songs.length+' · '+fmtDur(song.durationMs||0)+(cnt?' · '+cnt+' skulls':'')+done,
       270,802,'23px handjet','rgba(255,255,255,0.96)');
   }
