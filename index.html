@@ -152,7 +152,7 @@ let chart=null,notes=[],score=0,maxScore=0,streak=0,streakLevel=1;
 let nbGood=0,nbPerfect=0,overallScore=0,lastScore=0,newRecord=false;
 let missRun=0,judged=0,voiceFlags={},bestScoreAtStart=0;
 let feedbacks=[],circles=[],shakeUntil=0,eveAlpha=0,eveFadeDir=0;
-let playStartedAt=0,endedHandled=false,randomSentence=[];
+let playStartedAt=0,endedHandled=false,randomSentence=[],musicBegun=false,lastResumeTry=0;
 const music=new Audio();music.preload='none'; // lazy: a faixa só baixa ao iniciar a música escolhida
 const sfxPool={};
 let actx=null;const sfxBuf={};let lastSfx=null,lastAudioError=null;
@@ -509,7 +509,7 @@ function startGame(){
   {const prev=JSON.parse(localStorage.getItem('screamstar-scores')||'[]');
    bestScoreAtStart=prev.length?Math.max(...prev.map(e=>e.score)):0;}
   notes=[];maxScore=0;resetScream();
-  feedbacks=[];circles=[];eveAlpha=0;eveFadeDir=1;endedHandled=false;
+  feedbacks=[];circles=[];eveAlpha=0;eveFadeDir=1;endedHandled=false;musicBegun=false;
   randomSentence=['cleared-eager-to-continue','cleared-shall-we-proceed','cleared-up-for-another','cleared-ready-for-more'];
   // CRITICO iOS: src + play() sincronos dentro do toque, ANTES de qualquer
   // await. A versao anterior aguardava o fetch do chart e o play() caia
@@ -566,8 +566,10 @@ music.addEventListener('error',()=>{
     if(!song||!musicFallback(song,err))failStart(err);
   }
 });
-music.addEventListener('ended',()=>{if(view==='playing'&&!endedHandled){endedHandled=true;setTimeout(levelOver,500);}});
+music.addEventListener('ended',()=>{if(view==='playing'&&!endedHandled&&realMusicEnd()){endedHandled=true;setTimeout(levelOver,500);}});
+function realMusicEnd(){return musicBegun&&performance.now()-playStartedAt>10000&&music.duration&&isFinite(music.duration)&&music.currentTime>=music.duration-3;}
 function levelOver(){
+  if(!realMusicEnd()){endedHandled=false;return;} // v34: sinal falso de fim nunca completa
   eveFadeDir=-1;lastScore=score;overallScore+=score;
   const song=songs[selSong];
   const prev=JSON.parse(localStorage.getItem('screamstar-scores')||'[]');
@@ -617,7 +619,8 @@ function beginMusicAfterCountdown(){
   cancelCountdown();
   const song=songs[selSong];
   try{music.currentTime=0;}catch(e){} // do zero, sempre
-  music.volume=Math.min(1,Math.max(0,settings.musicVol));
+  music.muted=false;music.volume=Math.min(1,Math.max(0.05,settings.musicVol||1));
+  musicBegun=true;endedHandled=false;
   playStartedAt=performance.now();
   const p=music.play();
   if(p&&p.catch)p.catch(err=>{if(!song||!musicFallback(song,err))failStart(err);});
@@ -700,8 +703,12 @@ function updatePlaying(){
   if(!notes.length&&!countdownEndAt&&!music.paused&&music.currentTime>4&&!endedHandled){
     failStart(new Error('sem notas apos 4s de musica'),'chart');return;
   }
-  if(!endedHandled&&music.duration&&music.currentTime>=music.duration-0.08){
+  if(!endedHandled&&realMusicEnd()&&music.currentTime>=music.duration-0.08){
     endedHandled=true;setTimeout(levelOver,500);}
+  if(musicBegun&&!overlay&&(music.muted||music.volume===0)&&settings.musicVol>0){
+    music.muted=false;music.volume=Math.min(1,settings.musicVol);}
+  if(musicBegun&&music.paused&&!overlay&&!endedHandled&&performance.now()-lastResumeTry>1000){
+    lastResumeTry=performance.now();const rp=music.play();if(rp&&rp.catch)rp.catch(()=>{});}
   for(const n of notes){
     if(n.hit||n.missed)continue;
     if(now-n.ti>MISS_MS){n.missed=true;feedback('missed',n.l);screamMiss();if(!screamActive){const lost=streak;streakReset();onMiss(lost);}}
@@ -1279,6 +1286,17 @@ const CHARACTERS=[
 ];
 function loadJSON(key,fallback){try{return Object.assign({},fallback,JSON.parse(localStorage.getItem(key)||'{}'));}catch(e){return Object.assign({},fallback);}}
 let settings=loadJSON('screamstar-settings',{gamma:1,musicVol:1,voiceVol:1,shake:true,glitch:true,noteSpeed:1,audioOffset:0});
+/* v34 migracao segura: estado salvo quebrado pelas v29-v32 (volume
+   zero/invalido) volta a 100% uma unica vez; valores validos ficam. */
+if(!localStorage.getItem('screamstar-audio-reset-v34')){
+  for(const k of ['musicVol','voiceVol'])
+    if(!(settings[k]>=0.05&&settings[k]<=1))settings[k]=1;
+  if(!(settings.gamma>=0.6&&settings.gamma<=1.4))settings.gamma=1;
+  if(!(settings.noteSpeed>=0.5&&settings.noteSpeed<=2))settings.noteSpeed=1;
+  if(!isFinite(settings.audioOffset))settings.audioOffset=0;
+  localStorage.setItem('screamstar-settings',JSON.stringify(settings));
+  localStorage.setItem('screamstar-audio-reset-v34','1');
+}
 let tempSettings=null,settingsTab=0;
 let career=loadJSON('screamstar-career',{next:0,completed:[]});
 if(!Array.isArray(career.completed))career.completed=[];
