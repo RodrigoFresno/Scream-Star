@@ -95,11 +95,11 @@ const IMG_SRC={
   diffSplash:'assets/intro/difficulty-splash.webp',
   albumCover:'assets/intro/album-cover.webp',
 };
-/* v40 capas: capa original inteira de cada extra (sem recorte);
+/* v41 capas: capa do ALBUM de cada extra (nao single), inteira sem recorte;
    Doomed = guarda-chuva branco/fundo preto limpo, igual Drown,
    sem escrita/logo. As 16 do NeX GEn mantem a capa do album. */
 const EXTRA_COVERS=new Set(["diamonds-arent-forever", "crucify-me", "antivist", "seen-it-all-before", "drown", "mantra", "sugar-honey-ice-and-tea", "heavy-metal", "dear-diary", "kingslayer", "dont-look-down", "parasite-eve", "slave-to-the-rhythm", "prototype", "sad-but-true", "pray-for-plagues-2026", "black-and-blue-2026", "dragon-slaying-2026", "medusa-2026", "dehumanized-2026", "can-you-feel-my-heart", "doomed", "it-never-ends"]);
-for(const cid of EXTRA_COVERS)IMG_SRC['cover-'+cid]='assets/intro/covers-v40/'+cid+'.webp';
+for(const cid of EXTRA_COVERS)IMG_SRC['cover-'+cid]='assets/intro/covers-v41/'+cid+'.webp';
 for(const cid of ['killer-clown','death','skeleton','succubus','psycho','random']){
   IMG_SRC['port-'+cid+'-sel']='assets/intro/portraits/'+cid+'-selected-v22.webp';
   IMG_SRC['port-'+cid+'-unsel']='assets/intro/portraits/'+cid+'-unselected-v22.webp';
