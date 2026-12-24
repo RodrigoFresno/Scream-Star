@@ -9,10 +9,10 @@
    "duration_ms": 19304,
    "bpm": 89.1,
    "counts": {
-    "creativity": 30,
-    "empathy": 24,
-    "purpose": 16,
-    "connection": 10
+    "creativity": 42,
+    "empathy": 33,
+    "purpose": 22,
+    "connection": 14
    }
   },
   {
@@ -23,10 +23,10 @@
    "duration_ms": 242704,
    "bpm": 176.0,
    "counts": {
-    "creativity": 632,
-    "empathy": 453,
-    "purpose": 337,
-    "connection": 214
+    "creativity": 866,
+    "empathy": 658,
+    "purpose": 480,
+    "connection": 328
    }
   },
   {
@@ -37,10 +37,10 @@
    "duration_ms": 228519,
    "bpm": 150.0,
    "counts": {
-    "creativity": 595,
-    "empathy": 444,
-    "purpose": 318,
-    "connection": 210
+    "creativity": 823,
+    "empathy": 625,
+    "purpose": 456,
+    "connection": 312
    }
   },
   {
@@ -51,10 +51,10 @@
    "duration_ms": 240640,
    "bpm": 194.0,
    "counts": {
-    "creativity": 617,
-    "empathy": 417,
-    "purpose": 278,
-    "connection": 173
+    "creativity": 818,
+    "empathy": 553,
+    "purpose": 453,
+    "connection": 309
    }
   },
   {
@@ -65,10 +65,10 @@
    "duration_ms": 251977,
    "bpm": 122.0,
    "counts": {
-    "creativity": 695,
-    "empathy": 502,
-    "purpose": 362,
-    "connection": 226
+    "creativity": 859,
+    "empathy": 652,
+    "purpose": 476,
+    "connection": 318
    }
   },
   {
@@ -79,10 +79,10 @@
    "duration_ms": 165407,
    "bpm": 168.0,
    "counts": {
-    "creativity": 442,
-    "empathy": 309,
-    "purpose": 233,
-    "connection": 143
+    "creativity": 598,
+    "empathy": 455,
+    "purpose": 332,
+    "connection": 227
    }
   },
   {
@@ -93,10 +93,10 @@
    "duration_ms": 260676,
    "bpm": 179.0,
    "counts": {
-    "creativity": 710,
-    "empathy": 501,
-    "purpose": 381,
-    "connection": 227
+    "creativity": 1206,
+    "empathy": 894,
+    "purpose": 571,
+    "connection": 391
    }
   },
   {
@@ -107,10 +107,10 @@
    "duration_ms": 114260,
    "bpm": 130.0,
    "counts": {
-    "creativity": 295,
-    "empathy": 221,
-    "purpose": 153,
-    "connection": 100
+    "creativity": 376,
+    "empathy": 285,
+    "purpose": 208,
+    "connection": 139
    }
   },
   {
@@ -121,10 +121,10 @@
    "duration_ms": 200281,
    "bpm": 154.0,
    "counts": {
-    "creativity": 532,
-    "empathy": 374,
-    "purpose": 285,
-    "connection": 184
+    "creativity": 796,
+    "empathy": 658,
+    "purpose": 433,
+    "connection": 287
    }
   },
   {
@@ -135,10 +135,10 @@
    "duration_ms": 205531,
    "bpm": 185.0,
    "counts": {
-    "creativity": 570,
-    "empathy": 407,
-    "purpose": 292,
-    "connection": 153
+    "creativity": 763,
+    "empathy": 580,
+    "purpose": 423,
+    "connection": 289
    }
   },
   {
@@ -149,10 +149,10 @@
    "duration_ms": 195866,
    "bpm": 183.0,
    "counts": {
-    "creativity": 564,
-    "empathy": 377,
-    "purpose": 276,
-    "connection": 154
+    "creativity": 902,
+    "empathy": 669,
+    "purpose": 440,
+    "connection": 292
    }
   },
   {
@@ -163,10 +163,10 @@
    "duration_ms": 203807,
    "bpm": 180.0,
    "counts": {
-    "creativity": 570,
-    "empathy": 402,
-    "purpose": 301,
-    "connection": 184
+    "creativity": 939,
+    "empathy": 696,
+    "purpose": 458,
+    "connection": 304
    }
   },
   {
@@ -177,10 +177,10 @@
    "duration_ms": 189597,
    "bpm": 105.0,
    "counts": {
-    "creativity": 535,
-    "empathy": 367,
-    "purpose": 256,
-    "connection": 149
+    "creativity": 647,
+    "empathy": 451,
+    "purpose": 357,
+    "connection": 239
    }
   },
   {
@@ -191,10 +191,10 @@
    "duration_ms": 169143,
    "bpm": 180.0,
    "counts": {
-    "creativity": 447,
-    "empathy": 294,
-    "purpose": 245,
-    "connection": 153
+    "creativity": 763,
+    "empathy": 566,
+    "purpose": 357,
+    "connection": 247
    }
   },
   {
@@ -205,10 +205,10 @@
    "duration_ms": 207151,
    "bpm": 160.0,
    "counts": {
-    "creativity": 558,
-    "empathy": 390,
-    "purpose": 289,
-    "connection": 170
+    "creativity": 892,
+    "empathy": 662,
+    "purpose": 435,
+    "connection": 289
    }
   },
   {
@@ -219,10 +219,10 @@
    "duration_ms": 432718,
    "bpm": 110.0,
    "counts": {
-    "creativity": 788,
-    "empathy": 596,
-    "purpose": 404,
-    "connection": 269
+    "creativity": 985,
+    "empathy": 752,
+    "purpose": 549,
+    "connection": 367
    }
   }
  ]
