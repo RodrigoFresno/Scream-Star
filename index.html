@@ -281,13 +281,14 @@ const UI_SRC={};
  'roulette','jukebox-move','jukebox-start','list-open','list-close',
  'quit-glitch','pause'].forEach(n=>UI_SRC[n]='assets/ui/'+n+'.mp3');
 const uiBuf={},uiCounts={},uiLoading={};let ambience=null,ambienceName=null,ambienceGain=null;
-let lastUiAt={},charVoiceSrc=null,rainAudioArmed=false,rainHoldUntil=0;
+let lastUiAt={},charVoiceSrc=null,rainAudioArmed=false,rainHoldUntil=0,ambienceDuckUntil=0,lastAmbienceCheck=0;
 function ambienceLevel(name,vol){
-  const base=name==='menu-music'?0.42:name==='room-hum'?0.34:name==='rain-loop'?0.62:name==='loading-loop'?0.16:0.30;
+  const base=name==='menu-music'?0.9:name==='room-hum'?0.34:name==='rain-loop'?0.62:name==='loading-loop'?0.16:0.30;
   return Math.min(1,Math.max(0,vol===undefined?settings.musicVol:vol))*base;
 }
 function duckAmbience(seconds){
   if(!actx||!ambienceGain||(ambienceName!=='room-hum'&&ambienceName!=='menu-music'))return;
+  ambienceDuckUntil=performance.now()+seconds*1000+150;
   const now=actx.currentTime,full=ambienceLevel(ambienceName);
   try{
     ambienceGain.gain.cancelScheduledValues(now);
@@ -320,7 +321,9 @@ function setAmbience(name){
   if(name===ambienceName&&ambience)return;
   if(ambience){try{ambience.stop();}catch(e){}ambience=null;}
   ambienceName=name;
-  if(!name||!actx||!uiBuf[name])return;
+  if(!name||!actx)return;
+  if(actx.state==='suspended'){try{const rp=actx.resume();if(rp&&rp.catch)rp.catch(()=>{});}catch(e){}}
+  if(!uiBuf[name]){unlockAudio();return;} // callback do unlock inicia quando decodificar
   try{
     const src=actx.createBufferSource();src.buffer=uiBuf[name];src.loop=true;
     ambienceGain=actx.createGain();
@@ -514,7 +517,7 @@ function startGame(){
   // CRITICO iOS: src + play() sincronos dentro do toque, ANTES de qualquer
   // await. A versao anterior aguardava o fetch do chart e o play() caia
   // fora do gesto -> NotAllowedError engolido -> jogo mudo e congelado.
-  stopPreview();setAmbience(null); // preview para E zera: nada da selecao vaza pro jogo
+  stopPreview(280);setAmbience(null); // v35: preview sai em fade curto, nada vaza pra contagem
   music.preload='auto';
   music.src=blobCache[song.id]||songPath(song);
   try{music.currentTime=0;}catch(e){}
@@ -1230,6 +1233,18 @@ function drawOverlay(){
   }
 }
 function frame(){
+  if(performance.now()-lastAmbienceCheck>1000){lastAmbienceCheck=performance.now();
+    const want=ambienceForView(view);
+    if(want&&actx){
+      if(actx.state==='suspended'&&rainAudioArmed){try{const rp=actx.resume();if(rp&&rp.catch)rp.catch(()=>{});}catch(e){}}
+      if(!uiBuf[want])unlockAudio();
+      else if(!ambience||ambienceName!==want)setAmbience(want);
+      else if(ambienceGain&&performance.now()>ambienceDuckUntil){
+        const full=ambienceLevel(want);
+        if(full>0&&ambienceGain.gain.value<full*0.5){
+          try{ambienceGain.gain.cancelScheduledValues(actx.currentTime);
+            ambienceGain.gain.setValueAtTime(full,actx.currentTime);}catch(e){}}}
+    }}
   setCanvasH((view==='playing'||view==='tutorials')?PLAY_H:960);
   hitAreas=[];
   ctx.save();
@@ -1304,7 +1319,7 @@ let mode='quick',menuSel=0,selChar=0,confirmedChar=localStorage.getItem('screams
 {const ci=CHARACTERS.findIndex(c=>c.id===confirmedChar);if(ci>=0&&ci<5)selChar=ci;}
 let viewT=performance.now(),charGlitchUntil=0,warningReturn='title';
 const previewAudio=new Audio();previewAudio.preload='auto';
-let previewFor=null,previewStartAt=30,blobCache={},blobFor=null,blobTimer=null;
+let previewFor=null,previewStartAt=45,previewSeekDoneFor=null,previewFadeTimer=null,blobCache={},blobFor=null,blobTimer=null;
 function saveSettings(){localStorage.setItem('screamstar-settings',JSON.stringify(settings));}
 function saveCareer(){localStorage.setItem('screamstar-career',JSON.stringify(career));}
 function applySettings(s){
@@ -1358,6 +1373,13 @@ function preloadSongBlob(song){
         resolvedMusicPath[song.id]=url;
         blobCache[song.id]=URL.createObjectURL(b);
         if(blobFor===song.id)blobFor=null;
+        // v35: preview troca pro blob (seek instantaneo, sem Range) e
+        // pula pro refrao; stream do intro so ate o blob chegar.
+        if(view==='jukebox'&&previewFor===song.id&&!previewAudio.paused
+           &&previewSeekDoneFor!==song.id){
+          previewAudio.src=blobCache[song.id];
+          const pp=previewAudio.play();if(pp&&pp.catch)pp.catch(()=>{});
+        }
       }).catch(()=>attempt());
   };
   attempt();
@@ -1368,23 +1390,36 @@ function preloadSongBlob(song){
 function startPreview(){
   const song=songs[selSong];if(!song)return;
   unlockAudio();
+  if(previewFadeTimer){clearInterval(previewFadeTimer);previewFadeTimer=null;}
   if(previewFor!==song.id){
-    previewFor=song.id;
-    previewAudio.src=songPath(song);
-    // Preview do inicio da faixa: seek em MP3 hospedado pode travar
-    // (sem Range no servidor/tunel) e deixar a jukebox muda.
-    previewStartAt=0;
+    previewFor=song.id;previewSeekDoneFor=null;
+    previewAudio.src=blobCache[song.id]||songPath(song);
+    // v35: preview no refrao (~45s), nao no intro — senao emenda com
+    // o comeco do jogo apos a contagem. Seek uma vez, com metadata.
+    previewStartAt=45;
   }
   previewAudio.volume=0.22*Math.min(1,Math.max(0,settings.musicVol));
   const p=previewAudio.play();
   if(p&&p.catch)p.catch(err=>{
+    if(err&&(err.name==='AbortError'||err.name==='NotSupportedError'))return; // troca de src nao e erro; erro real vem pelo evento
     lastAudioError='preview: '+((err&&err.name)||err);
+    if(previewFor!==song.id||blobCache[song.id])return; // stale/blob: sem fallback
     previewFallback(song);
   });
   prefetchChart();
   if(blobTimer)clearTimeout(blobTimer);
-  blobTimer=setTimeout(()=>preloadSongBlob(song),1200);
+  blobTimer=setTimeout(()=>preloadSongBlob(song),500);
 }
+previewAudio.addEventListener('loadedmetadata',()=>{
+  const song=songs[selSong];
+  if(!song||previewFor!==song.id||previewSeekDoneFor===song.id)return;
+  if(!previewAudio.src.startsWith('blob:'))return; // stream: sem seek
+  previewSeekDoneFor=song.id;
+  const dur=previewAudio.duration;
+  if(isFinite(dur)&&dur>70){previewStartAt=Math.min(45,dur*0.35);
+    try{previewAudio.currentTime=previewStartAt;}catch(e){}}
+  else previewStartAt=0;
+});
 previewAudio.addEventListener('timeupdate',()=>{
   if(view==='jukebox'&&previewAudio.currentTime>previewStartAt+30){
     try{previewAudio.currentTime=previewStartAt;}catch(e){}
@@ -1393,6 +1428,9 @@ previewAudio.addEventListener('timeupdate',()=>{
 let previewAttempt={};
 function previewFallback(song){
   if(!song||view!=='jukebox')return;
+  if(previewAudio.src.startsWith('blob:'))return; // blob valido, sem fallback
+  if(!songs[selSong]||songs[selSong].id!==song.id)return; // troca rapida: fallback velho nao vale
+  if(previewAudio.networkState!==3||!previewAudio.error||previewAudio.error.code!==4)return; // so erro real de fonte
   const cands=songCandidates(song);
   const cur=previewAttempt[song.id]||0;
   if(cur+1>=cands.length)return;
@@ -1400,14 +1438,35 @@ function previewFallback(song){
   previewAudio.src=cands[cur+1];
   const p=previewAudio.play();
   if(p&&p.catch)p.catch(err=>{lastAudioError='preview: '+((err&&err.name)||err);previewFallback(song);});
-  else resolvedMusicPath[song.id]=cands[cur+1];
 }
 previewAudio.addEventListener('error',()=>{
-  const song=songs[selSong];
-  if(song&&previewFor===song.id&&previewAudio.currentTime===0)previewFallback(song);
+  const song=songs[selSong],srcAtError=previewAudio.src;
+  if(srcAtError.startsWith('blob:'))return; // blob nao tem fallback
+  // troca de src (stream->blob) gera error espurio: so fallback se
+  // 400ms depois continua parado no mesmo src com erro de verdade.
+  setTimeout(()=>{
+    if(previewAudio.src!==srcAtError||previewAudio.src.startsWith('blob:'))return;
+    if(song&&previewFor===song.id&&previewAudio.currentTime===0&&previewAudio.paused&&previewAudio.networkState===3)
+      previewFallback(song);
+  },400);
 });
-function stopPreview(){try{previewAudio.pause();previewAudio.currentTime=0;}catch(e){}
-  previewFor=null;if(blobTimer){clearTimeout(blobTimer);blobTimer=null;}}
+function stopPreview(fadeMs){
+  if(blobTimer){clearTimeout(blobTimer);blobTimer=null;}
+  previewFor=null;
+  if(previewFadeTimer){clearInterval(previewFadeTimer);previewFadeTimer=null;}
+  const restore=()=>{previewAudio.volume=0.22*Math.min(1,Math.max(0,settings.musicVol));};
+  if(fadeMs&&!previewAudio.paused&&previewAudio.volume>0.01){
+    // v35: fade curto de saida no START — preview nao corta seco nem
+    // vaza pra contagem; elemento separado, jogo intocado.
+    const v0=previewAudio.volume,t0=performance.now();
+    previewFadeTimer=setInterval(()=>{
+      const k=(performance.now()-t0)/fadeMs;
+      if(k>=1||previewFor){clearInterval(previewFadeTimer);previewFadeTimer=null;
+        if(!previewFor){try{previewAudio.pause();previewAudio.currentTime=0;}catch(e){}restore();}}
+      else previewAudio.volume=v0*(1-k);
+    },30);
+  }else{try{previewAudio.pause();previewAudio.currentTime=0;}catch(e){}restore();}
+}
 function goTitle(){stopPreview();setView('title');}
 function goMenu(){stopPreview();cancelCountdown();try{music.pause();}catch(e){}starting=false;setView('menu');}
 function goCharacter(m){
@@ -2511,7 +2570,7 @@ window.__scream={get view(){return view},get score(){return score},get maxScore(
   get character(){return confirmedChar},get selChar(){return selChar},
   get mode(){return mode},get career(){return career},get settings(){return settings},
   get countdown(){return countdownActive()},get countdownInfo(){return [Math.round(countdownStartAt),Math.round(countdownEndAt),Math.round(performance.now())]},get previewPaused(){return previewAudio.paused},get previewSrc(){return previewAudio.src},
-  get previewTime(){return previewAudio.currentTime},get uiCounts(){return Object.assign({},uiCounts)},get ambience(){return ambienceName},
+  get previewTime(){return previewAudio.currentTime},get uiCounts(){return Object.assign({},uiCounts)},get ambience(){return ambienceName},get ambienceGain(){return ambienceGain?ambienceGain.gain.value:null},get actxState(){return actx?actx.state:null},
   goto:v=>setView(v),goJukebox,loadChartFor:(i,k)=>{if(k)selInstrument=k;return loadChart(songs[i]);},setChar:i=>{selChar=i;},confirmCharacter,goMenu,goCharacter,jukeboxMove};
 </script>
 </body>
