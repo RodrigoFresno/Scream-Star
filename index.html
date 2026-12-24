@@ -152,7 +152,7 @@ let chart=null,notes=[],score=0,maxScore=0,streak=0,streakLevel=1;
 let nbGood=0,nbPerfect=0,overallScore=0,lastScore=0,newRecord=false;
 let missRun=0,judged=0,voiceFlags={},bestScoreAtStart=0;
 let feedbacks=[],circles=[],shakeUntil=0,eveAlpha=0,eveFadeDir=0;
-let playStartedAt=0,endedHandled=false,musicBegun=false,randomSentence=[];
+let playStartedAt=0,endedHandled=false,musicBegun=false,musicBeginAt=0,lastResumeTry=0,randomSentence=[];
 const music=new Audio();music.preload='none'; // lazy: a faixa só baixa ao iniciar a música escolhida
 const sfxPool={};
 let actx=null;const sfxBuf={};let lastSfx=null,lastAudioError=null;
@@ -525,9 +525,8 @@ function startGame(){
      do zero no fim da contagem (beginMusicAfterCountdown). */
   music.volume=0;music.muted=true; // desbloqueio inaudivel: nada vaza antes da contagem
   countdownStartAt=performance.now();countdownEndAt=countdownStartAt+COUNTDOWN_MS;countdownPausedAt=0;
-  const p=music.play();
-  if(p&&p.then)p.then(()=>{if(countdownEndAt){try{music.pause();}catch(e){}}})
-    .catch(err=>{if(!musicFallback(song,err))failStart(err);});
+  const p=music.play(); // toca MUDO a contagem inteira; pause/seek aqui gerava 'ended' espurio no iOS
+  if(p&&p.catch)p.catch(err=>{if(!musicFallback(song,err))failStart(err);});
   else if(p&&p.catch)p.catch(err=>{if(!musicFallback(song,err))failStart(err);});
   playVoice('123-go',{force:true}); // a E.V.E. conta sozinha, sem musica por baixo
   loadChart(song).then(data=>{
@@ -554,8 +553,7 @@ function musicFallback(song,err){
   try{music.currentTime=0;}catch(e){}
   if(countdownActive()){music.volume=0;music.muted=true;}
   const p=music.play();
-  if(p&&p.then)p.then(()=>{if(countdownEndAt){try{music.pause();}catch(e){}}})
-    .catch(e2=>{if(!musicFallback(song,e2))failStart(e2);});
+  if(p&&p.catch)p.catch(e2=>{if(!musicFallback(song,e2))failStart(e2);});
   else if(p&&p.catch)p.catch(e2=>{if(!musicFallback(song,e2))failStart(e2);});
   return true;
 }
@@ -574,6 +572,12 @@ music.addEventListener('ended',()=>{
   if(!(music.duration&&isFinite(music.duration)&&music.currentTime>=music.duration-2))return;
   endedHandled=true;setTimeout(levelOver,500);});
 function levelOver(){
+  // v31 guarda dura: NUNCA completar antes do fim real da musica.
+  // Qualquer 'ended' espurio (iOS, desbloqueio mudo, seek) cai aqui e e ignorado.
+  const dur=music.duration;
+  if(!musicBegun||performance.now()-musicBeginAt<10000)return;
+  if(!(dur&&isFinite(dur)&&music.currentTime>=dur-3))return;
+  if(view!=='playing'||endedHandled&&view==='completed')return;
   eveFadeDir=-1;lastScore=score;overallScore+=score;
   const song=songs[selSong];
   const prev=JSON.parse(localStorage.getItem('screamstar-scores')||'[]');
@@ -623,8 +627,8 @@ function beginMusicAfterCountdown(){
   cancelCountdown();
   const song=songs[selSong];
   // do zero, mas sem seek se ja esta no inicio (seek em stream = travada)
-  try{if(music.ended||music.currentTime>0.05)music.currentTime=0;}catch(e){}
-  musicBegun=true;endedHandled=false;
+  try{music.currentTime=0;}catch(e){}
+  musicBegun=true;endedHandled=false;musicBeginAt=performance.now();
   music.muted=false;
   music.volume=Math.min(1,Math.max(0,settings.musicVol));
   playStartedAt=performance.now();
@@ -710,6 +714,8 @@ function updatePlaying(){
   if(!notes.length&&!countdownEndAt&&!music.paused&&music.currentTime>4&&!endedHandled){
     failStart(new Error('sem notas apos 4s de musica'),'chart');return;
   }
+  if(musicBegun&&music.paused&&!overlay&&music.duration&&isFinite(music.duration)&&music.currentTime<music.duration-3&&performance.now()-lastResumeTry>1000){
+    lastResumeTry=performance.now();const rp=music.play();if(rp&&rp.catch)rp.catch(()=>{});}
   if(!endedHandled&&musicBegun&&music.duration&&isFinite(music.duration)&&music.currentTime>=music.duration-0.08){
     endedHandled=true;setTimeout(levelOver,500);}
   for(const n of notes){
