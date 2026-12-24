@@ -501,9 +501,9 @@
      "bpm": 89.1,
      "counts": {
       "connection": 12,
-      "purpose": 20,
-      "empathy": 30,
-      "creativity": 40
+      "purpose": 17,
+      "empathy": 29,
+      "creativity": 38
      },
      "source": "sem chart Clone Hero de referencia; fluxo espectral por banda (STFT v5) com aproximacao por instrumento declarada; NAO e transcricao real"
     },
@@ -515,10 +515,10 @@
      "duration_ms": 242704,
      "bpm": 176.0,
      "counts": {
-      "connection": 533,
-      "purpose": 767,
-      "empathy": 984,
-      "creativity": 1202
+      "connection": 276,
+      "purpose": 572,
+      "empathy": 856,
+      "creativity": 988
      },
      "source": "Clone Hero ref SanicStudios bateria Easy/Medium/Hard/ExpertDrums, lag -20.2983s; kick=pista0 junto com a mao; snare=1, hat/yellow=2, toms/crash blue+green=3; mao simultanea prioridade snare>crash>tom>hat; sem boost/poda"
     },
@@ -530,10 +530,10 @@
      "duration_ms": 228519,
      "bpm": 150.0,
      "counts": {
-      "connection": 464,
-      "purpose": 648,
-      "empathy": 856,
-      "creativity": 1058
+      "connection": 428,
+      "purpose": 487,
+      "empathy": 720,
+      "creativity": 808
      },
      "source": "Clone Hero ref SanicStudios bateria Easy/Medium/Hard/ExpertDrums, lag -6.3418s; kick=pista0 junto com a mao; snare=1, hat/yellow=2, toms/crash blue+green=3; mao simultanea prioridade snare>crash>tom>hat; sem boost/poda"
     },
@@ -545,10 +545,10 @@
      "duration_ms": 240640,
      "bpm": 194.0,
      "counts": {
-      "connection": 463,
-      "purpose": 668,
-      "empathy": 939,
-      "creativity": 1306
+      "connection": 241,
+      "purpose": 504,
+      "empathy": 805,
+      "creativity": 1022
      },
      "source": "Clone Hero ref SanicStudios / Oli Sykes bateria Easy/Medium/Hard/ExpertDrums, lag -1.9736s; kick=pista0 junto com a mao; snare=1, hat/yellow=2, toms/crash blue+green=3; mao simultanea prioridade snare>crash>tom>hat; sem boost/poda"
     },
@@ -560,10 +560,10 @@
      "duration_ms": 251977,
      "bpm": 122.0,
      "counts": {
-      "connection": 446,
-      "purpose": 597,
-      "empathy": 779,
-      "creativity": 892
+      "connection": 429,
+      "purpose": 504,
+      "empathy": 703,
+      "creativity": 850
      },
      "source": "Clone Hero ref SanicStudios / Oli Sykes bateria Easy/Medium/Hard/ExpertDrums, lag -2.7666s; kick=pista0 junto com a mao; snare=1, hat/yellow=2, toms/crash blue+green=3; mao simultanea prioridade snare>crash>tom>hat; sem boost/poda"
     },
@@ -575,10 +575,10 @@
      "duration_ms": 165407,
      "bpm": 168.0,
      "counts": {
-      "connection": 382,
-      "purpose": 588,
-      "empathy": 720,
-      "creativity": 792
+      "connection": 204,
+      "purpose": 411,
+      "empathy": 646,
+      "creativity": 718
      },
      "source": "Clone Hero ref SanicStudios bateria Easy/Medium/Hard/ExpertDrums, lag -1.4777s; kick=pista0 junto com a mao; snare=1, hat/yellow=2, toms/crash blue+green=3; mao simultanea prioridade snare>crash>tom>hat; sem boost/poda"
     },
@@ -590,10 +590,10 @@
      "duration_ms": 260676,
      "bpm": 179.0,
      "counts": {
-      "connection": 476,
-      "purpose": 695,
-      "empathy": 978,
-      "creativity": 1177
+      "connection": 263,
+      "purpose": 541,
+      "empathy": 868,
+      "creativity": 975
      },
      "source": "Clone Hero ref SanicStudios bateria Easy/Medium/Hard/ExpertDrums, lag -2.1926s; kick=pista0 junto com a mao; snare=1, hat/yellow=2, toms/crash blue+green=3; mao simultanea prioridade snare>crash>tom>hat; sem boost/poda"
     },
@@ -605,10 +605,10 @@
      "duration_ms": 114260,
      "bpm": 130.0,
      "counts": {
-      "connection": 194,
-      "purpose": 318,
-      "empathy": 448,
-      "creativity": 520
+      "connection": 181,
+      "purpose": 273,
+      "empathy": 375,
+      "creativity": 464
      },
      "source": "Clone Hero ref SanicStudios bateria Easy/Medium/Hard/ExpertDrums, lag -3.2243s; kick=pista0 junto com a mao; snare=1, hat/yellow=2, toms/crash blue+green=3; mao simultanea prioridade snare>crash>tom>hat; sem boost/poda"
     },
@@ -620,10 +620,10 @@
      "duration_ms": 200281,
      "bpm": 154.0,
      "counts": {
-      "connection": 393,
-      "purpose": 519,
-      "empathy": 618,
-      "creativity": 725
+      "connection": 332,
+      "purpose": 387,
+      "empathy": 482,
+      "creativity": 582
      },
      "source": "Clone Hero ref SanicStudios bateria Easy/Medium/Hard/ExpertDrums, lag -3.0601s; kick=pista0 junto com a mao; snare=1, hat/yellow=2, toms/crash blue+green=3; mao simultanea prioridade snare>crash>tom>hat; sem boost/poda"
     },
@@ -635,10 +635,10 @@
      "duration_ms": 205531,
      "bpm": 185.0,
      "counts": {
-      "connection": 572,
-      "purpose": 889,
-      "empathy": 1165,
-      "creativity": 1500
+      "connection": 294,
+      "purpose": 627,
+      "empathy": 967,
+      "creativity": 1158
      },
      "source": "Clone Hero ref SanicStudios bateria Easy/Medium/Hard/ExpertDrums, lag -5.1396s; kick=pista0 junto com a mao; snare=1, hat/yellow=2, toms/crash blue+green=3; mao simultanea prioridade snare>crash>tom>hat; sem boost/poda"
     },
@@ -650,10 +650,10 @@
      "duration_ms": 195866,
      "bpm": 183.0,
      "counts": {
-      "connection": 454,
-      "purpose": 717,
-      "empathy": 899,
-      "creativity": 1043
+      "connection": 231,
+      "purpose": 484,
+      "empathy": 826,
+      "creativity": 957
      },
      "source": "Clone Hero ref SanicStudios bateria Easy/Medium/Hard/ExpertDrums, lag -1.8575s; kick=pista0 junto com a mao; snare=1, hat/yellow=2, toms/crash blue+green=3; mao simultanea prioridade snare>crash>tom>hat; sem boost/poda"
     },
@@ -665,10 +665,10 @@
      "duration_ms": 203807,
      "bpm": 180.0,
      "counts": {
-      "connection": 460,
-      "purpose": 667,
-      "empathy": 846,
-      "creativity": 1211
+      "connection": 234,
+      "purpose": 496,
+      "empathy": 741,
+      "creativity": 973
      },
      "source": "Clone Hero ref SanicStudios bateria Easy/Medium/Hard/ExpertDrums, lag -1.7974s; kick=pista0 junto com a mao; snare=1, hat/yellow=2, toms/crash blue+green=3; mao simultanea prioridade snare>crash>tom>hat; sem boost/poda"
     },
@@ -680,10 +680,10 @@
      "duration_ms": 189597,
      "bpm": 105.0,
      "counts": {
-      "connection": 366,
-      "purpose": 643,
-      "empathy": 898,
-      "creativity": 1117
+      "connection": 231,
+      "purpose": 292,
+      "empathy": 638,
+      "creativity": 972
      },
      "source": "Clone Hero ref SanicStudios bateria Easy/Medium/Hard/ExpertDrums, lag -3.5365s; kick=pista0 junto com a mao; snare=1, hat/yellow=2, toms/crash blue+green=3; mao simultanea prioridade snare>crash>tom>hat; sem boost/poda"
     },
@@ -695,10 +695,10 @@
      "duration_ms": 169143,
      "bpm": 180.0,
      "counts": {
-      "connection": 490,
-      "purpose": 705,
-      "empathy": 898,
-      "creativity": 1125
+      "connection": 169,
+      "purpose": 293,
+      "empathy": 351,
+      "creativity": 567
      },
      "source": "Clone Hero ref SanicStudios bateria Easy/Medium/Hard/ExpertDrums, lag +0.0126s; kick=pista0 junto com a mao; snare=1, hat/yellow=2, toms/crash blue+green=3; mao simultanea prioridade snare>crash>tom>hat; sem boost/poda"
     },
@@ -710,10 +710,10 @@
      "duration_ms": 207151,
      "bpm": 160.0,
      "counts": {
-      "connection": 381,
-      "purpose": 583,
-      "empathy": 789,
-      "creativity": 907
+      "connection": 375,
+      "purpose": 449,
+      "empathy": 655,
+      "creativity": 820
      },
      "source": "Clone Hero ref SanicStudios bateria Easy/Medium/Hard/ExpertDrums, lag -1.9854s; kick=pista0 junto com a mao; snare=1, hat/yellow=2, toms/crash blue+green=3; mao simultanea prioridade snare>crash>tom>hat; sem boost/poda"
     },
@@ -725,10 +725,10 @@
      "duration_ms": 432718,
      "bpm": 110.0,
      "counts": {
-      "connection": 338,
-      "purpose": 518,
-      "empathy": 663,
-      "creativity": 898
+      "connection": 290,
+      "purpose": 330,
+      "empathy": 514,
+      "creativity": 839
      },
      "source": "Clone Hero ref SanicStudios bateria Easy/Medium/Hard/ExpertDrums, lag +19.6034s; kick=pista0 junto com a mao; snare=1, hat/yellow=2, toms/crash blue+green=3; mao simultanea prioridade snare>crash>tom>hat; sem boost/poda"
     }
