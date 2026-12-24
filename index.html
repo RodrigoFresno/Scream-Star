@@ -137,7 +137,7 @@ let overlay=null;             // null|help|leave
 const INSTRUMENTS=[['normal','NORMAL'],['guitarra','GUITARRA'],['baixo','BAIXO'],['bateria','BATERIA']];
 let selInstrument=INSTRUMENTS.some(([k])=>k===localStorage.getItem('screamstar-instrument'))
   ?localStorage.getItem('screamstar-instrument'):'normal';
-const INSTRUMENT_COUNTS={"guitarra":{"ost-dreamseeker":[14,22,32,42],"youtopia":[278,455,837,1024],"kool-aid":[364,519,787,947],"top-10-statues-that-cried-blood":[395,600,1019,1385],"limousine":[437,583,885,1033],"darkside":[230,374,558,643],"a-bullet-w-my-name-on":[356,615,976,1171],"ost-spiritual":[116,171,252,266],"n-a":[280,357,448,605],"lost":[346,547,907,1147],"strangers":[452,658,925,1024],"r-i-p-duskcore-remix":[259,408,662,956],"amen":[220,419,639,817],"ost-puss-e":[344,528,756,971],"die4u":[327,505,673,800],"dig-it":[324,487,701,853]},"baixo":{"ost-dreamseeker":[10,16,24,32],"youtopia":[272,529,875,940],"kool-aid":[293,397,602,687],"top-10-statues-that-cried-blood":[292,421,618,789],"limousine":[326,506,726,788],"darkside":[203,369,703,720],"a-bullet-w-my-name-on":[207,378,569,774],"ost-spiritual":[150,175,184,196],"n-a":[224,281,351,417],"lost":[250,447,783,934],"strangers":[282,437,612,695],"r-i-p-duskcore-remix":[219,321,491,655],"amen":[224,385,562,742],"ost-puss-e":[204,247,299,382],"die4u":[322,391,575,694],"dig-it":[295,476,614,739]},"bateria":{"ost-dreamseeker":[12,20,30,40],"youtopia":[533,767,984,1202],"kool-aid":[464,648,856,1058],"top-10-statues-that-cried-blood":[463,668,939,1306],"limousine":[446,597,779,892],"darkside":[382,588,720,792],"a-bullet-w-my-name-on":[476,695,978,1177],"ost-spiritual":[194,318,448,520],"n-a":[393,519,618,725],"lost":[572,889,1165,1500],"strangers":[454,717,899,1043],"r-i-p-duskcore-remix":[460,667,846,1211],"amen":[366,643,898,1117],"ost-puss-e":[490,705,898,1125],"die4u":[381,583,789,907],"dig-it":[338,518,663,898]}};
+const INSTRUMENT_COUNTS={"guitarra":{"ost-dreamseeker":[14,22,32,42],"youtopia":[278,455,837,1024],"kool-aid":[364,519,787,947],"top-10-statues-that-cried-blood":[395,600,1019,1385],"limousine":[437,583,885,1033],"darkside":[230,374,558,643],"a-bullet-w-my-name-on":[356,615,976,1171],"ost-spiritual":[116,171,252,266],"n-a":[280,357,448,605],"lost":[346,547,907,1147],"strangers":[452,658,925,1024],"r-i-p-duskcore-remix":[259,408,662,956],"amen":[220,419,639,817],"ost-puss-e":[344,528,756,971],"die4u":[327,505,673,800],"dig-it":[324,487,701,853]},"baixo":{"ost-dreamseeker":[10,16,24,32],"youtopia":[272,529,875,940],"kool-aid":[293,397,602,687],"top-10-statues-that-cried-blood":[292,421,618,789],"limousine":[326,506,726,788],"darkside":[203,369,703,720],"a-bullet-w-my-name-on":[207,378,569,774],"ost-spiritual":[150,175,184,196],"n-a":[224,281,351,417],"lost":[250,447,783,934],"strangers":[282,437,612,695],"r-i-p-duskcore-remix":[219,321,491,655],"amen":[224,385,562,742],"ost-puss-e":[204,247,299,382],"die4u":[322,391,575,694],"dig-it":[295,476,614,739]},"bateria":{"a-bullet-w-my-name-on":[263,541,868,975],"amen":[231,292,638,972],"darkside":[204,411,646,718],"die4u":[375,449,655,820],"dig-it":[290,330,514,839],"kool-aid":[428,487,720,808],"limousine":[429,504,703,850],"lost":[294,627,967,1158],"n-a":[332,387,482,582],"ost-dreamseeker":[12,17,29,38],"ost-puss-e":[169,293,351,567],"ost-spiritual":[181,273,375,464],"r-i-p-duskcore-remix":[234,496,741,973],"strangers":[231,484,826,957],"top-10-statues-that-cried-blood":[241,504,805,1022],"youtopia":[276,572,856,988]}};
 function songCount(song){
   if(!song)return null;
   if(selInstrument!=='normal'){
@@ -485,8 +485,20 @@ function goWarning(){view='warning';overlay=null;}
    desta lista, que continua acessível pela jukebox (LIST). */
 function goSelect(){view='select';overlay=null;prefetchChart();}
 let starting=false,musicAttempt=0,startAttempt=0;
+/* v28 contagem 3-2-1 GO (Rodrigo 2026-12-23 23:22): a musica comeca
+   na hora de jogar, nao na selecao. Diagnostico v27: o preview da
+   jukebox parava no START (stopPreview), mas a musica do jogo e a voz
+   3-2-1 (2,53s) disparavam JUNTAS — a contagem sumia debaixo da
+   musica e do som do START, sem nenhum numero na tela. Agora: preview
+   para e zera, a E.V.E. conta sozinha com os numeros na tela e a
+   musica so entra do zero quando ela termina ("let's go"). */
+const COUNTDOWN_MS=2550; // duracao real de 3-2-1-LetsGo.mp3
+let countdownStartAt=0,countdownEndAt=0,countdownPausedAt=0;
+function countdownActive(){return countdownEndAt>0&&performance.now()<countdownEndAt;}
+function cancelCountdown(){countdownStartAt=0;countdownEndAt=0;countdownPausedAt=0;}
 function failStart(err,kind){
   lastAudioError=(kind||'music')+': '+((err&&err.message)||(err&&err.name)||err||'erro');
+  cancelCountdown();
   try{music.pause();}catch(e){}
   starting=false;view='select';overlay=kind==='chart'?'chart':'audio';
 }
@@ -502,16 +514,22 @@ function startGame(){
   // CRITICO iOS: src + play() sincronos dentro do toque, ANTES de qualquer
   // await. A versao anterior aguardava o fetch do chart e o play() caia
   // fora do gesto -> NotAllowedError engolido -> jogo mudo e congelado.
-  stopPreview();setAmbience(null);
+  stopPreview();setAmbience(null); // preview para E zera: nada da selecao vaza pro jogo
   music.preload='auto';
-  music.volume=Math.min(1,Math.max(0,settings.musicVol));
   music.src=blobCache[song.id]||songPath(song);
   try{music.currentTime=0;}catch(e){}
   view='playing';overlay=null;document.body.style.background='#000';playStartedAt=performance.now();
   musicAttempt=music.src.startsWith('blob:')?-1:0;
+  /* v28: play() sincrono no toque (caminho v4, iOS) mas MUDO e pausado
+     em seguida — so desbloqueia o elemento. A musica de verdade comeca
+     do zero no fim da contagem (beginMusicAfterCountdown). */
+  music.volume=0;
+  countdownStartAt=performance.now();countdownEndAt=countdownStartAt+COUNTDOWN_MS;countdownPausedAt=0;
   const p=music.play();
-  if(p&&p.catch)p.catch(err=>{if(!musicFallback(song,err))failStart(err);});
-  playVoice('123-go',{force:true}); // v15: contagem da E.V.E. na largada
+  if(p&&p.then)p.then(()=>{if(countdownActive()){try{music.pause();music.currentTime=0;}catch(e){}}})
+    .catch(err=>{if(!musicFallback(song,err))failStart(err);});
+  else if(p&&p.catch)p.catch(err=>{if(!musicFallback(song,err))failStart(err);});
+  playVoice('123-go',{force:true}); // a E.V.E. conta sozinha, sem musica por baixo
   loadChart(song).then(data=>{
     if(attempt!==startAttempt)return; // tentativa abandonada nao mexe na atual
     starting=false; // v17: nunca deixar starting preso (botao morto ao voltar)
@@ -534,8 +552,11 @@ function musicFallback(song,err){
   if(blobCache[song.id]&&music.src.startsWith('blob:'))delete blobCache[song.id];
   music.src=cands[musicAttempt];
   try{music.currentTime=0;}catch(e){}
+  if(countdownActive())music.volume=0;
   const p=music.play();
-  if(p&&p.catch)p.catch(e2=>{if(!musicFallback(song,e2))failStart(e2);});
+  if(p&&p.then)p.then(()=>{if(countdownActive()){try{music.pause();music.currentTime=0;}catch(e){}}})
+    .catch(e2=>{if(!musicFallback(song,e2))failStart(e2);});
+  else if(p&&p.catch)p.catch(e2=>{if(!musicFallback(song,e2))failStart(e2);});
   return true;
 }
 music.addEventListener('error',()=>{
@@ -578,8 +599,29 @@ function playClearedVoice(){
     playVoice(extra,{force:true,after:()=>{if(lvl<4)playVoice(phrase,{force:true});}});
   }});
 }
-function pauseGame(){if(view==='playing'&&!music.paused)music.pause();}
-function resumeGame(){if(view==='playing'&&music.paused&&!endedHandled){const p=music.play();if(p&&p.catch)p.catch(failStart);}}
+function pauseGame(){
+  if(view!=='playing')return;
+  if(overlay&&countdownActive()&&!countdownPausedAt)countdownPausedAt=performance.now(); // blur sem overlay nao congela
+  if(!music.paused)music.pause();
+}
+function resumeGame(){
+  if(view!=='playing'||endedHandled)return;
+  if(countdownPausedAt){ // contagem congela no overlay e continua de onde parou
+    const shift=performance.now()-countdownPausedAt;
+    countdownStartAt+=shift;countdownEndAt+=shift;countdownPausedAt=0;return;
+  }
+  if(countdownActive())return; // musica ainda nao entrou
+  if(music.paused){const p=music.play();if(p&&p.catch)p.catch(failStart);}
+}
+function beginMusicAfterCountdown(){
+  cancelCountdown();
+  const song=songs[selSong];
+  try{music.currentTime=0;}catch(e){} // do zero, sempre
+  music.volume=Math.min(1,Math.max(0,settings.musicVol));
+  playStartedAt=performance.now();
+  const p=music.play();
+  if(p&&p.catch)p.catch(err=>{if(!song||!musicFallback(song,err))failStart(err);});
+}
 
 /* ---------- gameplay ---------- */
 /* v14 calibracao: audioOffset>0 compensa latencia de saida (Bluetooth/
@@ -620,7 +662,7 @@ function feedback(kind,lane){
   }
 }
 function tapLane(lane){
-  if(view!=='playing'||overlay)return;
+  if(view!=='playing'||overlay||countdownActive())return;
   const now=musicMs();
   circles.push({x:LANES[lane].tx,y:TARGET_Y,t0:performance.now(),color:LEVEL_RGB[selDiff],max:2.6,dur:350,ring:true});
   let best=null,bestDt=1e9;
@@ -642,6 +684,10 @@ function tapLane(lane){
   }
 }
 function updatePlaying(){
+  if(countdownEndAt&&performance.now()>=countdownEndAt&&!countdownPausedAt){
+    if(notes.length)beginMusicAfterCountdown();
+    else countdownEndAt=performance.now()+250; // espera o chart confirmar
+  }
   /* v14: pula silencio literal do album (DIg It 310-401s, Top 10
      204-209s, medido RMS=0) p/ a reprise escondida, sem esperar. */
   if(chart&&chart.skip_ms&&!music.paused){
@@ -651,7 +697,7 @@ function updatePlaying(){
   const now=musicMs();
   if(screamActive&&now>=screamUntilMs){screamActive=false;screamUnits=0;surfImpulse(0,5);}
   screamBlend=Math.max(0,Math.min(1,screamBlend+(screamActive?1/18:-1/24)));
-  if(!notes.length&&!music.paused&&music.currentTime>4&&!endedHandled){
+  if(!notes.length&&!countdownEndAt&&!music.paused&&music.currentTime>4&&!endedHandled){
     failStart(new Error('sem notas apos 4s de musica'),'chart');return;
   }
   if(!endedHandled&&music.duration&&music.currentTime>=music.duration-0.08){
@@ -1096,6 +1142,22 @@ function drawPlaying(){
     ctx.fillStyle='rgba(90,255,150,'+(0.20*(screamFlashUntil-bnow)/260)+')';
     ctx.fillRect(0,0,W,H);ctx.restore();
   }
+  /* v28: numeros da contagem sincronizados com a voz real da E.V.E.
+     (onsets medidos no MP3: "3"~0,05s "2"~0,65s "1"~1,20s "let's go"~1,80s).
+     Ironwood com glow verde do jogo, sem caixa atras. */
+  if(countdownEndAt){
+    const el=(countdownPausedAt||bnow)-countdownStartAt;
+    const label=el<620?'3':el<1220?'2':el<1820?'1':'GO!';
+    const segStart=label==='3'?0:label==='2'?620:label==='1'?1220:1820;
+    const pop=1+0.35*Math.max(0,1-(el-segStart)/220);
+    const fade=label==='GO!'?Math.max(0,1-(el-2250)/300):1;
+    ctx.save();ctx.globalAlpha=Math.min(1,fade);
+    ctx.shadowColor='rgba(60,255,120,0.95)';ctx.shadowBlur=34;
+    text(label,270,540,Math.round(150*pop)+'px IronwoodStd','#5dff8a','center',2);
+    ctx.shadowBlur=12;
+    text(label,270,540,Math.round(150*pop)+'px IronwoodStd','#eaffea','center',2);
+    ctx.restore();
+  }
 }
 function drawCompleted(){
   drawImg('bgInter',270,480,540,960);
@@ -1156,7 +1218,7 @@ function drawOverlay(){
     const b2=button(375,480,'SELECT',true,0.65);hit(b2.x,b2.y,b2.w,b2.h,()=>{playUi('back');overlay=null;goJukebox();startPreview();});
   }else if(overlay==='leave'){
     text(['ARE YOU SURE YOU WANT TO','LEAVE THE GAME? YOU WILL','LOSE ALL YOUR PROGRESS'],270,330,'24px handjet','#fff');
-    const b=button(165,480,'LEAVE',true,0.65);hit(b.x,b.y,b.w,b.h,()=>{playUi('back');music.pause();overlay=null;starting=false;startAttempt++;goMenu();});
+    const b=button(165,480,'LEAVE',true,0.65);hit(b.x,b.y,b.w,b.h,()=>{playUi('back');cancelCountdown();music.pause();overlay=null;starting=false;startAttempt++;goMenu();});
     const b2=button(375,480,'CONTINUE',true,0.65);hit(b2.x,b2.y,b2.w,b2.h,()=>{playUi('confirm');overlay=null;resumeGame();});
   }
 }
@@ -1326,9 +1388,10 @@ previewAudio.addEventListener('error',()=>{
   const song=songs[selSong];
   if(song&&previewFor===song.id&&previewAudio.currentTime===0)previewFallback(song);
 });
-function stopPreview(){try{previewAudio.pause();}catch(e){}}
+function stopPreview(){try{previewAudio.pause();previewAudio.currentTime=0;}catch(e){}
+  previewFor=null;if(blobTimer){clearTimeout(blobTimer);blobTimer=null;}}
 function goTitle(){stopPreview();setView('title');}
-function goMenu(){stopPreview();starting=false;setView('menu');}
+function goMenu(){stopPreview();cancelCountdown();try{music.pause();}catch(e){}starting=false;setView('menu');}
 function goCharacter(m){
   mode=m||mode;stopPreview();
   if(mode==='career')selSong=Math.min(career.next,songs.length-1);
@@ -2429,7 +2492,7 @@ window.__scream={get view(){return view},get score(){return score},get maxScore(
   get notesList(){return notes.map(n=>({ti:n.ti,l:n.l,hit:n.hit,missed:n.missed}))},
   get character(){return confirmedChar},get selChar(){return selChar},
   get mode(){return mode},get career(){return career},get settings(){return settings},
-  get previewPaused(){return previewAudio.paused},get previewSrc(){return previewAudio.src},
+  get countdown(){return countdownActive()},get countdownInfo(){return [Math.round(countdownStartAt),Math.round(countdownEndAt),Math.round(performance.now())]},get previewPaused(){return previewAudio.paused},get previewSrc(){return previewAudio.src},
   get previewTime(){return previewAudio.currentTime},get uiCounts(){return Object.assign({},uiCounts)},get ambience(){return ambienceName},
   goto:v=>setView(v),goJukebox,loadChartFor:(i,k)=>{if(k)selInstrument=k;return loadChart(songs[i]);},setChar:i=>{selChar=i;},confirmCharacter,goMenu,goCharacter,jukeboxMove};
 </script>
