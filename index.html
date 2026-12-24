@@ -138,7 +138,7 @@ const imgs={};let imgsLoaded=0;const imgsTotal=Object.keys(IMG_SRC).length;
 for(const k in IMG_SRC){const im=new Image();im.onload=()=>imgsLoaded++;im.onerror=()=>imgsLoaded++;im.src=A(IMG_SRC[k]);imgs[k]=im;}
 
 /* ---------- state ---------- */
-const GAME_VERSION='v45'; /* mostrado no loading junto da % (pedido Rodrigo) */
+const GAME_VERSION='v46'; /* mostrado no loading junto da % (pedido Rodrigo) */
 let view='loading';           // loading|warning|select|playing|completed|scoreboard
 let overlay=null;             // null|help|leave
 /* v27 instrumentos (aprovado 2026-12-23): NORMAL padrao + GUITARRA/
@@ -684,7 +684,7 @@ function feedback(kind,lane){
 function tapLane(lane){
   if(view!=='playing'||overlay||countdownActive())return;
   const now=musicMs();
-  circles.push({x:LANES[lane].tx,y:TARGET_Y,t0:performance.now(),color:LEVEL_RGB[selDiff],max:2.6,dur:350,ring:true});
+  /* v46: sem aureola/anel colorido na tecla (Rodrigo achou feio) */
   let best=null,bestDt=1e9;
   for(const n of notes){if(n.l!==lane||n.hit||n.missed)continue;const dt=Math.abs(now-n.ti);if(dt<bestDt){bestDt=dt;best=n;}if(n.ti>now+HIT_MS)break;}
   if(best&&bestDt<=HIT_MS){
@@ -697,7 +697,6 @@ function tapLane(lane){
     if(kind)feedback(kind,lane);
   }else{
     feedback('missed',lane);
-    circles.push({x:LANES[lane].tx,y:TARGET_Y,t0:performance.now(),color:'255,60,80',max:3.2,dur:350,ring:true});
     shakeUntil=performance.now()+100;
     score=Math.max(0,score-1);screamMiss();
     if(!screamActive){const lost=streak;streakReset();onMiss(lost);}
@@ -743,7 +742,7 @@ function updatePlaying(){
 
 /* ---------- SCREAM MODE sprites/texturas pre-renderizados ---------- */
 const greenSkulls=[null,null,null,null],auraSkulls=[null,null,null,null],ghostSkulls=[null,null,null,null];
-const GHOST_COLORS=['rgba(255,59,48,0.9)','rgba(255,214,10,0.9)','rgba(255,47,214,0.9)','rgba(255,179,200,0.9)'];
+const GHOST_COLORS=['rgba(255,59,48,1)','rgba(255,214,10,1)','rgba(255,47,214,1)','rgba(255,179,200,1)'];
 function makeGhostSkulls(){
   for(let i=0;i<4;i++){
     if(ghostSkulls[i])continue;
@@ -752,12 +751,12 @@ function makeGhostSkulls(){
     /* v45: silhueta borrada da propria caveira (so a volta/contorno),
        pre-renderizada uma vez; desenhada repetida e desvanecendo vira
        o borrao fantasma reto atras da nota segurada */
-    const c=document.createElement('canvas');c.width=c.height=140; /* pequeno de proposito: ao ampliar vira borrao suave, sem costela */
+    const c=document.createElement('canvas');c.width=c.height=200; /* v46: silhueta mais nitida = caveira fantasma, nao bolha */
     const g=c.getContext('2d');
-    g.shadowColor=GHOST_COLORS[i];g.shadowBlur=16;
-    for(let r=0;r<4;r++)g.drawImage(im,20,20,100,100);
+    g.shadowColor=GHOST_COLORS[i];g.shadowBlur=9;
+    for(let r=0;r<3;r++)g.drawImage(im,24,24,152,152);
     g.globalCompositeOperation='source-in';
-    g.fillStyle=GHOST_COLORS[i];g.fillRect(0,0,140,140);
+    g.fillStyle=GHOST_COLORS[i];g.fillRect(0,0,200,200);
     ghostSkulls[i]=c;
   }
 }
@@ -1114,7 +1113,7 @@ function drawPlaying(){
     const dtH=n.ti-now,dtT=n.ti+n.s-now;
     if(dtH>FALL_MS||dtT<-80)continue;
     const ghost=ghostSkulls[n.l];
-    const step=90; /* fantasmas espacados: caveira fantasma reconhecivel, nao feixe */ /* ms entre fantasmas: perto o bastante pra virar borrao continuo */
+    const step=105; /* fantasmas espacados: caveira fantasma reconhecivel, nao feixe */ /* ms entre fantasmas: perto o bastante pra virar borrao continuo */
     for(let tt=Math.max(n.ti,now-step);tt<=n.ti+n.s;tt+=step){
       const dt=tt-now;if(dt>FALL_MS)continue;
       const p=1-dt/FALL_MS;
@@ -1122,8 +1121,8 @@ function drawPlaying(){
       const frac=(tt-n.ti)/n.s;               // 0 cabeca -> 1 fim
       const x=LANES[n.l].sx+(LANES[n.l].tx-LANES[n.l].sx)*p; /* reto, sem balanco */
       const y=START_Y+(TARGET_Y-START_Y)*p;
-      const size=(84+66*p)*1.22*(1-frac*0.10); /* fantasma um pouco maior: so a volta aparece */
-      const alpha=(n.holding?0.30:0.24)*Math.pow(1-frac,0.9);
+      const size=(84+66*p)*1.24*(1-frac*0.08); /* fantasma um pouco maior: so a volta aparece */
+      const alpha=(n.holding?0.62:0.50)*Math.pow(1-frac,0.70); /* v46 fantasma bem mais forte (pedido Rodrigo) */
       if(alpha<0.015)continue;
       ctx.save();ctx.globalAlpha=alpha;
       ctx.globalCompositeOperation='screen';
@@ -1151,11 +1150,7 @@ function drawPlaying(){
         const phase=n.ti*0.011+n.l*1.7;
         const pulse=0.5+0.5*Math.sin(performance.now()/1000*7+phase);
         const breathe=1+0.055*tf*Math.sin(performance.now()/1000*7+phase+1.1);
-        const gs=size*breathe,asz=gs*(1.85+0.25*pulse);
-        const aura=auraSkulls[n.l];
-        if(aura){ctx.save();ctx.globalAlpha=alpha*tf*(0.55+0.45*pulse);
-          ctx.globalCompositeOperation='screen';
-          ctx.drawImage(aura,x-asz/2,y-asz/2,asz,asz);ctx.restore();}
+        const gs=size*breathe; /* v46: sem bolha/aura atras da nota (pedido Rodrigo) */
         drawImg('skull'+n.l,x,y,gs,gs,alpha);
         const green=greenSkulls[n.l];
         if(green){ctx.save();ctx.globalAlpha=alpha*tf;
@@ -1168,7 +1163,7 @@ function drawPlaying(){
       ctx.arc(x+size*0.11,y-size*0.05,size*0.07,0,7);ctx.fill();ctx.restore();}
   }
   // targets
-  for(let i=0;i<4;i++){if(heldLanes.has(i)){ctx.save();ctx.strokeStyle='rgba(93,255,138,0.95)';ctx.lineWidth=6;ctx.shadowColor='rgba(60,255,120,0.95)';ctx.shadowBlur=20;ctx.beginPath();ctx.arc(LANES[i].tx,TARGET_Y,74,0,7);ctx.stroke();ctx.restore();}
+  for(let i=0;i<4;i++){ /* v46: sem aureola na tecla ao segurar */
     const tim=imgs['target'+selDiff];
     if(tim&&tim.complete&&tim.naturalWidth)drawImg('target'+selDiff,LANES[i].tx,TARGET_Y,162,162);
     else{ctx.save();ctx.strokeStyle=['#7CFC00','#00e5ff','#ffea00','#ff4081'][i];ctx.lineWidth=6;
