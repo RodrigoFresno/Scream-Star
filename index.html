@@ -45,12 +45,15 @@ cv.draggable=false;
 for(const ev of['touchstart','touchmove','touchend','touchcancel'])
   cv.addEventListener(ev,e=>e.preventDefault(),{passive:false});
 document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
-const DPR=Math.min(2,window.devicePixelRatio||1);
+/* v60 HD: backing store casado com os pixels fisicos da tela
+   (iPhone 393css x DPR3 / 540 logicos = 2,18; antes teto 2 borrava
+   fonte/desenho ~8%) + imageSmoothingQuality high no downscale HD. */
+const DPR=Math.min(3,Math.max(2,(window.devicePixelRatio||1)*(window.innerWidth||540)/540));
 function setCanvasH(h){if(h===H&&cv.width===W*DPR)return;H=h;TARGET_Y=H-88;START_Y=TARGET_Y-352;
-  cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);
+  cv.width=W*DPR;cv.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
   const wr=document.getElementById('wrap');
   wr.style.width='min(100vw,calc(100dvh * 540 / '+H+'))';wr.style.aspectRatio='540/'+H;}
-cv.width=W*DPR;cv.height=H*DPR;ctx.scale(DPR,DPR);
+cv.width=W*DPR;cv.height=H*DPR;ctx.scale(DPR,DPR);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
 
 const LEVELS=['CONNECTION','PURPOSE','EMPATHY','CREATIVITY'];
 const LEVEL_RGB=['168,110,255','90,160,255','90,255,140','200,230,90'];
@@ -59,31 +62,31 @@ let TARGET_Y=880,START_Y=640;let FALL_MS=1000;
 const PERFECT_MS=62,GOOD_MS=146,HIT_MS=300,MISS_MS=375;
 
 const IMG_SRC={
-  bgMobile:'assets/background/background_mobile.webp',
-  bgOverlay:'assets/background/background_overlay.webp',
-  bgInter:'assets/background/background_interlevel.webp',
-  logo:'assets/ux/logo.webp',
-  boxGlow:'assets/ux/box_plain_glow.webp',
-  btnArrow:'assets/ux/button_arrow.webp',
-  btnQuestion:'assets/ux/button_question.webp',
-  btnCross:'assets/ux/button_cross.webp',
-  btnGreen:'assets/ux/button_square_green.webp',
-  btnSmallGreen:'assets/ux/button_smallsquare_green.webp',
-  btnPurple:'assets/ux/button_square_purple.webp',
-  progOuter:'assets/ux/progress-bar-outer.webp',
-  progInner:'assets/ux/progress-bar-inner.webp',
-  skullTriple:'assets/game/skull_triple.webp',
-  skullYellow:'assets/game/skull_yellow_start.webp',
-  scoreBoard:'assets/game/score_board.webp',
-  eve:'assets/sprites/eve.webp',
-  warning:'assets/sprites/warning.webp',
-  escalation:'assets/sprites/escalation.webp',
-  skullAnim:'assets/sprites/skull.webp',
-  fbPerfect:'assets/sprites/perfect.webp',
-  fbGood:'assets/sprites/good.webp',
-  fbMissed:'assets/sprites/missed.webp',
-  dinerBg:'assets/intro/diner-bg.webp',
-  loadingBg:'assets/intro/loading-bg-clean.webp',
+  bgMobile:'assets/background/background_mobile-v60.webp',
+  bgOverlay:'assets/background/background_overlay-v60.webp',
+  bgInter:'assets/background/background_interlevel-v60.webp',
+  logo:'assets/ux/logo-v60.webp',
+  boxGlow:'assets/ux/box_plain_glow-v60.webp',
+  btnArrow:'assets/ux/button_arrow-v60.webp',
+  btnQuestion:'assets/ux/button_question-v60.webp',
+  btnCross:'assets/ux/button_cross-v60.webp',
+  btnGreen:'assets/ux/button_square_green-v60.webp',
+  btnSmallGreen:'assets/ux/button_smallsquare_green-v60.webp',
+  btnPurple:'assets/ux/button_square_purple-v60.webp',
+  progOuter:'assets/ux/progress-bar-outer-v60.webp',
+  progInner:'assets/ux/progress-bar-inner-v60.webp',
+  skullTriple:'assets/game/skull_triple-v60.webp',
+  skullYellow:'assets/game/skull_yellow_start-v60.webp',
+  scoreBoard:'assets/game/score_board-v60.webp',
+  eve:'assets/sprites/eve-v60.webp',
+  warning:'assets/sprites/warning-v60.webp',
+  escalation:'assets/sprites/escalation-v60.webp',
+  skullAnim:'assets/sprites/skull-v60.webp',
+  fbPerfect:'assets/sprites/perfect-v60.webp',
+  fbGood:'assets/sprites/good-v60.webp',
+  fbMissed:'assets/sprites/missed-v60.webp',
+  dinerBg:'assets/intro/diner-bg-v60.webp',
+  loadingBg:'assets/intro/loading-bg-v60.webp',
   diffSkull:'assets/intro/difficulty-skull-clean.webp',
   jukebox:'assets/intro/jukebox-hd-v5.webp',jukeboxNeon:'assets/intro/jukebox-neon-v5.webp',
   settingsPanel:'assets/intro/settings-panel.webp',
@@ -93,7 +96,7 @@ const IMG_SRC={
   dinerPortrait:'assets/intro/diner-bg-portrait.webp',
   dinerPortraitHd:'assets/intro/diner-portrait-hd-v23.webp',
   titleLogoClean:'assets/intro/title-logo-clean-v22.webp',
-  skullAnimHd:'assets/intro/skull-anim-hd-v22.webp',
+  skullAnimHd:'assets/intro/skull-anim-hd-v60.webp',
   logoGameClean:'assets/intro/logo-game-clean-v24.webp',
   titleStart:'assets/intro/title-start.webp',
   batDown:'assets/intro/bat-down.webp',
@@ -102,7 +105,7 @@ const IMG_SRC={
   batUp:'assets/intro/bat-up.webp',
   skullHd:'assets/intro/skull-hd.webp',
   skullHdRed:'assets/intro/skull-hd-red.webp',
-  diffSplash:'assets/intro/difficulty-splash.webp',
+  diffSplash:'assets/intro/difficulty-splash-v60.webp',
   albumCover:'assets/intro/album-cover.webp',
 };
 /* v41 capas: capa do ALBUM de cada extra (nao single), inteira sem recorte;
@@ -115,8 +118,8 @@ for(const cid of ['killer-clown','death','skeleton','succubus','psycho','random'
   IMG_SRC['port-'+cid+'-unsel']='assets/intro/portraits/'+cid+'-unselected-v22.webp';
   IMG_SRC['char-'+cid]='assets/intro/characters/'+cid+'-idle-v22.webp';
 }
-for(let i=0;i<4;i++){IMG_SRC['target'+i]='assets/game/target_level'+(i+1)+'.webp';IMG_SRC['skull'+i]='assets/game/skull_'+i+'.webp';}
-const STRIPS={eve:{fw:324,fh:576,n:13,fps:10,pingpong:true},
+for(let i=0;i<4;i++){IMG_SRC['target'+i]='assets/game/target_level'+(i+1)+'-v60.webp';IMG_SRC['skull'+i]='assets/game/skull_'+i+'-v60.webp';}
+const STRIPS={eve:{fw:432,fh:768,n:13,fps:10,pingpong:true},
   warning:{fw:160,fh:80,n:50,fps:12},escalation:{fw:248,fh:92,n:33,fps:12},
   skullAnim:{fw:120,fh:120,n:40,fps:12},
   fbPerfect:{fw:170,fh:85,n:31,fps:12,pingpong:true},
@@ -145,7 +148,7 @@ const imgs={};let imgsLoaded=0;const imgsTotal=Object.keys(IMG_SRC).length;
 for(const k in IMG_SRC){const im=new Image();im.onload=()=>imgsLoaded++;im.onerror=()=>imgsLoaded++;im.src=A(IMG_SRC[k]);imgs[k]=im;}
 
 /* ---------- state ---------- */
-const GAME_VERSION='v59'; /* mostrado no loading junto da % (pedido Rodrigo) */
+const GAME_VERSION='v60'; /* mostrado no loading junto da % (pedido Rodrigo) */
 let view='loading';           // loading|warning|select|playing|completed|scoreboard
 let overlay=null;             // null|help|leave
 /* v27 instrumentos (aprovado 2026-12-23): NORMAL padrao + GUITARRA/
@@ -771,10 +774,10 @@ function makeGreenSkulls(){
     if(greenSkulls[i])continue;
     const im=imgs['skull'+i];
     if(!im||!im.complete||!im.naturalWidth)continue;
-    const c=document.createElement('canvas');c.width=c.height=200;
-    const g=c.getContext('2d');g.drawImage(im,0,0,200,200);
+    const c=document.createElement('canvas');c.width=c.height=400;
+    const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(im,0,0,400,400);
     try{
-      const d=g.getImageData(0,0,200,200),a=d.data;
+      const d=g.getImageData(0,0,400,400),a=d.data;
       for(let k=0;k<a.length;k+=4){
         if(!a[k+3])continue;
         let lum=(0.299*a[k]+0.587*a[k+1]+0.114*a[k+2])/255;
@@ -793,12 +796,12 @@ function makeGreenSkulls(){
 let liquidNoise=null;
 function makeLiquidNoise(){
   if(liquidNoise)return liquidNoise;
-  const c=document.createElement('canvas');c.width=64;c.height=256;
-  const g=c.getContext('2d'),img=g.createImageData(64,256);
+  const c=document.createElement('canvas');c.width=128;c.height=512;
+  const g=c.getContext('2d'),img=g.createImageData(128,512);
   // value noise em 3 oitavas, tileavel na vertical
   const grids=[];
-  for(const cell of [8,16,32]){
-    const gw=64/cell,gh=256/cell,grid=[];
+  for(const cell of [16,32,64]){
+    const gw=128/cell,gh=512/cell,grid=[];
     for(let y=0;y<gh;y++){grid.push([]);for(let x=0;x<gw;x++)grid[y].push(Math.random());}
     grids.push({cell,gw,gh,grid});
   }
@@ -816,8 +819,8 @@ function makeLiquidNoise(){
     }
     return v;
   }
-  for(let y=0;y<256;y++)for(let x=0;x<64;x++){
-    const v=sample(x,y),k=(y*64+x)*4;
+  for(let y=0;y<512;y++)for(let x=0;x<128;x++){
+    const v=sample(x,y),k=(y*128+x)*4;
     img.data[k]=40;img.data[k+1]=255;img.data[k+2]=120;
     img.data[k+3]=Math.max(0,Math.min(255,(v-0.32)*420));
   }
@@ -994,7 +997,7 @@ function drawSkullFrameV24(frame,x,y,size,green){
   const im=imgs.skullAnimHd;if(!im||!im.complete||!im.naturalWidth){drawImg('skullYellow',x,y,size,size);return;}
   ctx.save();
   ctx.filter=green?'hue-rotate(55deg) saturate(2.4) brightness(1.5)':'brightness(1.45) saturate(1.25)';
-  ctx.drawImage(im,frame*288,0,288,288,x-size/2,y-size/2,size,size);
+  ctx.drawImage(im,frame*400,0,400,400,x-size/2,y-size/2,size,size);
   ctx.restore();
 }
 function drawLogoAnimated(){
@@ -1049,7 +1052,7 @@ function drawMusicBar(frac,title){
 function drawEveDark(alpha){
   // E.V.E. maior, um pouquinho mais escura, bordas fundindo no preto
   ctx.save();ctx.filter='brightness(0.70)';
-  drawStrip('eve',270,H/2,658/324,bootT,alpha);
+  drawStrip('eve',270,H/2,658/432,bootT,alpha);
   ctx.restore();
   const vg=ctx.createRadialGradient(270,H/2,H*0.28,270,H/2,H*0.72);
   vg.addColorStop(0,'rgba(0,0,0,0)');vg.addColorStop(1,'rgba(0,0,0,0.88)');
