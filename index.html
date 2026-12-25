@@ -148,21 +148,21 @@ const imgs={};let imgsLoaded=0;const imgsTotal=Object.keys(IMG_SRC).length;
 for(const k in IMG_SRC){const im=new Image();im.onload=()=>imgsLoaded++;im.onerror=()=>imgsLoaded++;im.src=A(IMG_SRC[k]);imgs[k]=im;}
 
 /* ---------- state ---------- */
-const GAME_VERSION='v60'; /* mostrado no loading junto da % (pedido Rodrigo) */
+const GAME_VERSION='v61'; /* mostrado no loading junto da % (pedido Rodrigo) */
 let view='loading';           // loading|warning|select|playing|completed|scoreboard
 let overlay=null;             // null|help|leave
-/* v27 instrumentos (aprovado 2026-12-23): NORMAL padrao + GUITARRA/
-   BAIXO/BATERIA, escolha persiste entre musicas/sessoes. */
-const INSTRUMENTS=[['normal','NORMAL'],['guitarra','GUITARRA'],['baixo','BAIXO'],['bateria','BATERIA']];
+/* v61 (pedido Rodrigo 2026-12-25): NORMAL e BAIXO removidos do
+   seletor — so GUITARRA e BATERIA (as duas Autochart). Quem tinha
+   normal/baixo salvo migra pra guitarra. */
+const INSTRUMENTS=[['guitarra','GUITARRA'],['bateria','BATERIA']];
 let selInstrument=INSTRUMENTS.some(([k])=>k===localStorage.getItem('screamstar-instrument'))
-  ?localStorage.getItem('screamstar-instrument'):'normal';
-const INSTRUMENT_COUNTS={"guitarra":{"ost-dreamseeker":[16,31,44,93],"youtopia":[291,539,1250,1813],"kool-aid":[402,683,1281,1562],"top-10-statues-that-cried-blood":[406,659,1173,1824],"limousine":[427,696,882,1462],"darkside":[251,561,654,980],"a-bullet-w-my-name-on":[486,844,1270,1995],"ost-spiritual":[85,119,179,270],"n-a":[182,482,638,978],"lost":[482,709,1443,1996],"strangers":[447,769,1414,2056],"r-i-p-duskcore-remix":[410,516,963,1384],"amen":[395,716,1417,1719],"ost-puss-e":[359,494,875,1138],"die4u":[260,413,746,1399],"dig-it":[258,432,636,1148],"mantra":[442,584,967,1144],"drown":[210,921,1105,1531],"kingslayer":[450,672,1190,1699],"can-you-feel-my-heart":[259,528,816,1354],"doomed":[149,181,212,575],"antivist":[458,552,917,1082],"crucify-me":[679,1117,1943,3300],"diamonds-arent-forever":[489,590,964,1339],"it-never-ends":[599,964,1720,2117],"seen-it-all-before":[351,460,709,754],"sugar-honey-ice-and-tea":[412,624,890,1072],"heavy-metal":[301,377,507,623],"dear-diary":[302,447,687,936],"dont-look-down":[261,511,759,1217],"parasite-eve":[321,526,727,1080],"slave-to-the-rhythm":[581,709,820,1947],"prototype":[351,454,1115,1252],"sad-but-true":[228,885,1282,1689],"pray-for-plagues-2026":[519,834,1404,1812],"black-and-blue-2026":[528,791,1271,2030],"dragon-slaying-2026":[289,478,576,1108],"medusa-2026":[772,833,1533,2305],"dehumanized-2026":[653,784,1412,2050]},"baixo":{"ost-dreamseeker":[10,16,24,32],"youtopia":[272,529,875,940],"kool-aid":[293,397,602,687],"top-10-statues-that-cried-blood":[292,421,618,789],"limousine":[326,506,726,788],"darkside":[203,369,703,720],"a-bullet-w-my-name-on":[207,378,569,774],"ost-spiritual":[150,175,184,196],"n-a":[224,281,351,417],"lost":[250,447,783,934],"strangers":[282,437,612,695],"r-i-p-duskcore-remix":[219,321,491,655],"amen":[224,385,562,742],"ost-puss-e":[204,247,299,382],"die4u":[322,391,575,694],"dig-it":[295,476,614,739]},"bateria":{"a-bullet-w-my-name-on":[444,568,872,1070],"amen":[522,620,942,1032],"darkside":[208,455,620,756],"die4u":[314,513,671,945],"dig-it":[282,350,602,880],"kool-aid":[424,555,861,1114],"limousine":[414,521,750,933],"lost":[564,902,1309,1522],"n-a":[185,429,611,693],"ost-dreamseeker":[28,26,62,87],"ost-puss-e":[242,337,708,925],"ost-spiritual":[188,384,468,545],"r-i-p-duskcore-remix":[500,680,902,1113],"strangers":[425,574,863,1068],"top-10-statues-that-cried-blood":[264,410,873,1275],"youtopia":[281,600,864,1128],"mantra":[347,642,997,1248],"drown":[426,798,1081,1236],"kingslayer":[475,658,882,1180],"can-you-feel-my-heart":[387,663,1032,1185],"doomed":[501,576,840,1166],"antivist":[345,526,808,1334],"crucify-me":[666,998,1556,2022],"diamonds-arent-forever":[455,632,1005,1231],"it-never-ends":[619,815,1442,1731],"seen-it-all-before":[383,596,853,1188],"sugar-honey-ice-and-tea":[457,630,825,937],"heavy-metal":[337,536,835,1292],"dear-diary":[307,496,836,1026],"dont-look-down":[395,560,1000,1674],"parasite-eve":[312,470,697,815],"slave-to-the-rhythm":[421,556,874,1295],"prototype":[391,595,785,1031],"sad-but-true":[360,482,666,1059],"pray-for-plagues-2026":[582,892,1476,1720],"black-and-blue-2026":[659,898,1603,1848],"dragon-slaying-2026":[337,579,871,1128],"medusa-2026":[1021,1480,2010,2308],"dehumanized-2026":[559,812,1434,1959]}};
+  ?localStorage.getItem('screamstar-instrument'):'guitarra';
+localStorage.setItem('screamstar-instrument',selInstrument);
+const INSTRUMENT_COUNTS={"guitarra":{"ost-dreamseeker":[16,31,44,93],"youtopia":[291,539,1250,1813],"kool-aid":[402,683,1281,1562],"top-10-statues-that-cried-blood":[406,659,1173,1824],"limousine":[427,696,882,1462],"darkside":[251,561,654,980],"a-bullet-w-my-name-on":[486,844,1270,1995],"ost-spiritual":[85,119,179,270],"n-a":[182,482,638,978],"lost":[482,709,1443,1996],"strangers":[447,769,1414,2056],"r-i-p-duskcore-remix":[410,516,963,1384],"amen":[395,716,1417,1719],"ost-puss-e":[359,494,875,1138],"die4u":[260,413,746,1399],"dig-it":[258,432,636,1148],"mantra":[442,584,967,1144],"drown":[210,921,1105,1531],"kingslayer":[450,672,1190,1699],"can-you-feel-my-heart":[259,528,816,1354],"doomed":[149,181,212,575],"antivist":[458,552,917,1082],"crucify-me":[679,1117,1943,3300],"diamonds-arent-forever":[489,590,964,1339],"it-never-ends":[599,964,1720,2117],"seen-it-all-before":[351,460,709,754],"sugar-honey-ice-and-tea":[412,624,890,1072],"heavy-metal":[301,377,507,623],"dear-diary":[302,447,687,936],"dont-look-down":[261,511,759,1217],"parasite-eve":[321,526,727,1080],"slave-to-the-rhythm":[581,709,820,1947],"prototype":[351,454,1115,1252],"sad-but-true":[228,885,1282,1689],"pray-for-plagues-2026":[519,834,1404,1812],"black-and-blue-2026":[528,791,1271,2030],"dragon-slaying-2026":[289,478,576,1108],"medusa-2026":[772,833,1533,2305],"dehumanized-2026":[653,784,1412,2050]},"bateria":{"a-bullet-w-my-name-on":[444,568,872,1070],"amen":[522,620,942,1032],"darkside":[208,455,620,756],"die4u":[314,513,671,945],"dig-it":[282,350,602,880],"kool-aid":[424,555,861,1114],"limousine":[414,521,750,933],"lost":[564,902,1309,1522],"n-a":[185,429,611,693],"ost-dreamseeker":[28,26,62,87],"ost-puss-e":[242,337,708,925],"ost-spiritual":[188,384,468,545],"r-i-p-duskcore-remix":[500,680,902,1113],"strangers":[425,574,863,1068],"top-10-statues-that-cried-blood":[264,410,873,1275],"youtopia":[281,600,864,1128],"mantra":[347,642,997,1248],"drown":[426,798,1081,1236],"kingslayer":[475,658,882,1180],"can-you-feel-my-heart":[387,663,1032,1185],"doomed":[501,576,840,1166],"antivist":[345,526,808,1334],"crucify-me":[666,998,1556,2022],"diamonds-arent-forever":[455,632,1005,1231],"it-never-ends":[619,815,1442,1731],"seen-it-all-before":[383,596,853,1188],"sugar-honey-ice-and-tea":[457,630,825,937],"heavy-metal":[337,536,835,1292],"dear-diary":[307,496,836,1026],"dont-look-down":[395,560,1000,1674],"parasite-eve":[312,470,697,815],"slave-to-the-rhythm":[421,556,874,1295],"prototype":[391,595,785,1031],"sad-but-true":[360,482,666,1059],"pray-for-plagues-2026":[582,892,1476,1720],"black-and-blue-2026":[659,898,1603,1848],"dragon-slaying-2026":[337,579,871,1128],"medusa-2026":[1021,1480,2010,2308],"dehumanized-2026":[559,812,1434,1959]}};
 function songCount(song){
   if(!song)return null;
-  if(selInstrument!=='normal'){
-    const c=INSTRUMENT_COUNTS[selInstrument]&&INSTRUMENT_COUNTS[selInstrument][song.id];
-    if(c)return c[selDiff];
-  }
+  const c=INSTRUMENT_COUNTS[selInstrument]&&INSTRUMENT_COUNTS[selInstrument][song.id];
+  if(c)return c[selDiff];
   return song.counts?song.counts[selDiff]:null;
 }
 let songs=[],selSong=0,selDiff=Math.min(3,Math.max(0,parseInt(localStorage.getItem('screamstar-diff')||'1',10)||0));
@@ -462,7 +462,7 @@ async function loadSongs(){
   selSong=0;
 }
 const chartCache={};
-function chartKey(song){return (selInstrument==='normal'?'':selInstrument+'/')+song.id;}
+function chartKey(song){return selInstrument+'/'+song.id;}
 function chartCandidates(song){
   const list=[];const add=u=>{if(u&&!list.includes(u))list.push(u);};
   // GitHub: charts/ na raiz (instrumentos em charts/<instrumento>/).
@@ -2097,14 +2097,14 @@ let jukeNeedle={theta:0,omega:0,last:0,songId:null,changeT:0};
    leve — sem retangulo preto, sem feixe, sem bolinha. Toque unico
    troca na hora, sem iniciar nem trocar de musica; persiste. */
 function drawInstrumentSelector(){
-  const SEG=[108,144,96,120],X0=36,Y=682,H=34;
+  const SEG=[234,234],X0=36,Y=682,H=34;
   ctx.save();
   ctx.beginPath();ctx.roundRect(X0,Y-H/2,468,H,H/2);
   ctx.fillStyle='rgba(6,26,12,0.25)';ctx.fill();
   ctx.strokeStyle='rgba(255,255,255,0.36)';ctx.lineWidth=1.4;ctx.stroke();
   ctx.strokeStyle='rgba(255,255,255,0.22)';ctx.lineWidth=1;
   let cx=X0;
-  SEG.slice(0,3).forEach(w=>{cx+=w;ctx.beginPath();ctx.moveTo(cx,Y-11);ctx.lineTo(cx,Y+11);ctx.stroke();});
+  SEG.slice(0,SEG.length-1).forEach(w=>{cx+=w;ctx.beginPath();ctx.moveTo(cx,Y-11);ctx.lineTo(cx,Y+11);ctx.stroke();});
   const sel=INSTRUMENTS.findIndex(([k])=>k===selInstrument);
   const sx=X0+SEG.slice(0,sel).reduce((a,b)=>a+b,0);
   ctx.beginPath();ctx.roundRect(sx+3,Y-H/2+3,SEG[sel]-6,H-6,(H-6)/2);
@@ -2462,6 +2462,11 @@ function drawCharacterBadge(x,y){
 /* ---------- input (single tap, pointerdown) ---------- */
 let dragStart=null,dragMoved=false,jukeDragX=null,downView=null;
 let downX=0,downY=0,downT=0;
+/* v61 toque duplo: cada dedo tem o SEU gesto (pointerId). Antes o
+   pointerup de qualquer dedo usava o downX global do primeiro:
+   dedo na lane 0 (x<70) + soltar o dedo da lane 3 virava swipe
+   fantasma e abria o LEAVE no meio do acorde. */
+const pointerGestures=new Map();let gestureOwner=null;
 /* v15: deslizar da borda volta pra tras (pedido do Rodrigo, igual aos
    outros jogos). Borda esquerda -> direita e o gesto principal; na
    gameplay o swipe PAUSA e abre o sair (nao sai direto no meio da
@@ -2481,12 +2486,15 @@ function goBack(){
     case 'playing':overlay='leave';pauseGame();break;
   }
 }
-function edgeSwipeBack(p){
-  if(downView!==view)return false;
-  const dx=p.x-downX,dy=Math.abs(p.y-downY);
-  if(dy>90||performance.now()-downT>900)return false;
-  const fromLeft=downX<70&&dx>65;
-  const fromRight=downX>W-70&&dx<-65&&view!=='playing'&&view!=='jukebox';
+function edgeSwipeBack(p,g){
+  if(!g||g.view!==view||g.laneTap)return false;
+  if(pointerGestures.size>1)return false; // multitoque nunca e swipe
+  const dx=p.x-g.x,dy=Math.abs(p.y-g.y);
+  if(dy>90||performance.now()-g.t>900)return false;
+  // na gameplay so a faixa da borda (x<28, sem nota) inicia swipe;
+  // lane 0 (alvo x=75) jamais abre o LEAVE
+  const fromLeft=(view==='playing'?g.x<28:g.x<70)&&dx>65;
+  const fromRight=g.x>W-70&&dx<-65&&view!=='playing'&&view!=='jukebox';
   if(fromLeft||fromRight){goBack();return true;}
   return false;
 }
@@ -2495,13 +2503,16 @@ function toGame(e){const r=cv.getBoundingClientRect();
 cv.addEventListener('pointerdown',e=>{
   e.preventDefault();if(!actx||actx.state==='suspended')unlockAudio(); /* v43: nao chamar unlock a cada dedo (pausa no multitoque) */
   const p=toGame(e);
+  const gesture={x:p.x,y:p.y,t:performance.now(),view,laneTap:false};
+  pointerGestures.set(e.pointerId,gesture);
   if(view==='playing'&&!overlay&&heldPointers.size>0){
     /* v43 multitoque real: dedo extra vai direto pra lane, sem mexer
        no estado global do primeiro dedo (era a pausa/sobrescrita) */
     let lane=-1,best=1e9;LANES.forEach((l,i)=>{const d=Math.hypot(p.x-l.tx,p.y-TARGET_Y);if(d<best){best=d;lane=i;}});
-    if(best<=110){heldPointers.set(e.pointerId,lane);heldLanes.add(lane);tapLane(lane);}
+    if(best<=110){gesture.laneTap=true;heldPointers.set(e.pointerId,lane);heldLanes.add(lane);tapLane(lane);}
     return;
   }
+  gestureOwner=e.pointerId;
   dragStart={y:p.y,scroll:listScroll};dragMoved=false;jukeDragX=p.x;downView=view;
   downX=p.x;downY=p.y;downT=performance.now();
   if(p.x<28)return; // faixa da borda: espera o swipe, nao dispara toque
@@ -2518,7 +2529,7 @@ cv.addEventListener('pointerdown',e=>{
     // icons first
     for(let i=hitAreas.length-1;i>=0;i--){const a=hitAreas[i];
       if(p.x>=a.x&&p.x<=a.x+a.w&&p.y>=a.y&&p.y<=a.y+a.h){a.fn(p.x,p.y);return;}}
-    if(best<=110){heldPointers.set(e.pointerId,lane);heldLanes.add(lane);tapLane(lane);}
+    if(best<=110){gesture.laneTap=true;heldPointers.set(e.pointerId,lane);heldLanes.add(lane);tapLane(lane);}
     return;
   }
   if(view==='select'&&p.y>320&&p.y<790)return; // wait for tap vs drag
@@ -2540,11 +2551,18 @@ cv.addEventListener('pointermove',e=>{
 });
 function releasePointer(e){const lane=heldPointers.get(e.pointerId);if(lane!==undefined){heldPointers.delete(e.pointerId);
   if(![...heldPointers.values()].includes(lane))heldLanes.delete(lane);}}
-cv.addEventListener('pointercancel',releasePointer);
+cv.addEventListener('pointercancel',e=>{releasePointer(e);pointerGestures.delete(e.pointerId);
+  if(gestureOwner===e.pointerId){gestureOwner=null;jukeDragX=null;dragStart=null;}});
 cv.addEventListener('pointerup',e=>{
   releasePointer(e);
+  const gesture=pointerGestures.get(e.pointerId);
+  const isOwner=gestureOwner===e.pointerId;
+  const swipe=edgeSwipeBack(toGame(e),gesture);
+  pointerGestures.delete(e.pointerId);
+  if(isOwner)gestureOwner=null;
+  if(!isOwner)return; // dedo extra: so solta a lane, nao mexe em gesto/menu
   if(activeSlider){activeSlider=null;dragStart=null;return;}
-  if(edgeSwipeBack(toGame(e))){jukeDragX=null;dragStart=null;return;}
+  if(swipe){jukeDragX=null;dragStart=null;return;}
   if(view==='jukebox'&&downView==='jukebox'&&jukeDragX!==null){
     const p=toGame(e),dx=p.x-jukeDragX;jukeDragX=null;dragStart=null;
     if(downY>=654&&downY<=710)return; // comecou no seletor de instrumento
@@ -2598,7 +2616,7 @@ requestAnimationFrame(frame);
 /* test hook (no visible UI) */
 window.__scream={get view(){return view},get score(){return score},get maxScore(){return maxScore},
   get streak(){return streak},get notes(){return notes.length},get songs(){return songs.map(s=>s.id)},
-  get selSong(){return selSong},get selDiff(){return selDiff},get selInstrument(){return selInstrument},setInstrument:k=>{selInstrument=k;localStorage.setItem('screamstar-instrument',k);},get musicSrc(){return music.src},
+  get selSong(){return selSong},get selDiff(){return selDiff},get selInstrument(){return selInstrument},setInstrument:k=>{if(INSTRUMENTS.some(([i])=>i===k)){selInstrument=k;localStorage.setItem('screamstar-instrument',k);}},get musicSrc(){return music.src},
   get overlay(){return overlay},get lastSfx(){return lastSfx},get voiceLog(){return voiceLog.slice()},goBack,get lastAudioError(){return lastAudioError},
   get musicPaused(){return music.paused},get musicReady(){return music.readyState},
   get screamUnits(){return screamUnits},get screamActive(){return screamActive},
@@ -2611,7 +2629,7 @@ window.__scream={get view(){return view},get score(){return score},get maxScore(
   get mode(){return mode},get career(){return career},get settings(){return settings},
   get countdown(){return countdownActive()},get countdownInfo(){return [Math.round(countdownStartAt),Math.round(countdownEndAt),Math.round(performance.now())]},get previewPaused(){return previewAudio.paused},get previewSrc(){return previewAudio.src},
   get previewTime(){return previewAudio.currentTime},get uiCounts(){return Object.assign({},uiCounts)},get ambience(){return ambienceName},get ambienceGain(){return ambienceGain?ambienceGain.gain.value:null},get actxState(){return actx?actx.state:null},
-  goto:v=>setView(v),goJukebox,loadChartFor:(i,k)=>{if(k)selInstrument=k;return loadChart(songs[i]);},setChar:i=>{selChar=i;},confirmCharacter,goMenu,goCharacter,jukeboxMove};
+  goto:v=>setView(v),goJukebox,loadChartFor:(i,k)=>{if(k&&INSTRUMENTS.some(([j])=>j===k))selInstrument=k;return loadChart(songs[i]);},setChar:i=>{selChar=i;},confirmCharacter,goMenu,goCharacter,jukeboxMove};
 </script>
 </body>
 </html>
