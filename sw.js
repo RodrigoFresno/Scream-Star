@@ -1,4 +1,4 @@
-const CACHE='scream-star-v61';
+const CACHE='scream-star-v62';
 self.addEventListener('install',e=>{self.skipWaiting();});
 self.addEventListener('activate',e=>{e.waitUntil(
   caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE).map(k=>caches.delete(k))))
